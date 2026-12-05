@@ -277,6 +277,55 @@
   .hint { font-size: 13px; color: var(--muted); margin-top: 4px; }
   .appear { padding: 8px 0; border-top: 1px dashed #d9d0c0; }
   :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+  .pagehead { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+  .pagehead h1 { margin-bottom: 4px; }
+  .bear { display: block; flex: 0 0 auto; filter: drop-shadow(0 1px 2px rgba(28, 39, 68, 0.35)); }
+
+  img.bear.mascot {
+    object-fit: cover;
+    border-radius: 50%;
+    border: 2px solid var(--ink);
+    background: #f3eee2;
+  }
+  .mcrop { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 10px 0; }
+  .mcrop-stage {
+    width: 240px; height: 240px;
+    border-radius: 50%;
+    overflow: hidden;
+    border: 2px solid var(--ink);
+    position: relative;
+    background: #f3eee2;
+    touch-action: none;
+    cursor: grab;
+    flex: 0 0 auto;
+  }
+  .mcrop-stage img { position: absolute; max-width: none; pointer-events: none; }
+  .pics { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .pic { position: relative; }
+  .picbtn { display: block; width: 72px; height: 72px; padding: 0; overflow: hidden; border: 2px solid var(--ink); border-radius: 12px; background: #f3eee2; }
+  .picbtn.big { width: 88px; height: 88px; }
+  .picimg { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .picx { position: absolute; top: -10px; right: -10px; width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 2px solid var(--ink); background: #f6d6d1; font-size: 18px; font-weight: 800; line-height: 1; }
+  .picx::before { content: ""; position: absolute; inset: -8px; }
+  .picph { flex: 0 0 88px; width: 88px; height: 88px; border: 2px dashed var(--muted); border-radius: 12px; display: grid; place-items: center; color: var(--muted); font-size: 13px; font-weight: 700; }
+  .memo-pics { margin: 4px 0 8px; }
+  .slotimg { display: block; width: 100%; max-height: 180px; object-fit: contain; background: #f7f1e4; border: 2px solid var(--ink); border-radius: 12px; margin-bottom: 4px; }
+  .viewer { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: rgba(10, 14, 26, 0.94); }
+  .viewer.bright { background: #fff; }
+  .vstage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: calc(12px + env(safe-area-inset-top)) 12px 8px; }
+  .vimg { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .vbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--card); border-top: 2px solid var(--ink); }
+  .vbar .btn { flex: 1; }
+  .vbar .vcount { flex: 0 0 100%; text-align: center; font-size: 13px; font-weight: 700; color: var(--muted); }
+  .badge.hot { background: #f6b8a8; }
+  .badge.danger { background: #e8b4b4; }
+  .coupon.used { opacity: 0.6; }
+  .empty { display: flex; align-items: center; gap: 12px; }
+  .item { display: grid; grid-template-columns: 44px 1fr auto; gap: 8px; align-items: start; padding: 10px 0; border-top: 1px dashed #d9d0c0; }
+  .item.done .iname { text-decoration: line-through; opacity: 0.6; }
+  .item .pics { margin-top: 6px; }
+  .item .picbtn { width: 56px; height: 56px; }
   @media (max-width: 360px) {
     .donut-wrap { grid-template-columns: 1fr; justify-items: center; }
     .stats { grid-template-columns: repeat(2, 1fr); }
@@ -310,6 +359,7 @@ const TABS = [
   { id: 'days', label: '每日行程', icon: 'cal', eye: 'ITINERARY', title: '每日行程' },
   { id: 'money', label: '旅費記帳', icon: 'wallet', eye: 'EXPENSES', title: '旅費記帳' },
   { id: 'outfit', label: '天氣穿搭', icon: 'cloud', eye: 'OUTFIT', title: '天氣穿搭' },
+  { id: 'shop', label: '優惠購物', icon: 'tag', eye: 'SAVED', title: '優惠・購物' },
   { id: 'settings', label: '設定', icon: 'gear', eye: 'SETTINGS', title: '設定' }
 ];
 
@@ -324,6 +374,9 @@ let booted = false;
 let ui = freshUi();
 let live = { locations: {}, loading: false, failed: 0, rateError: false };
 let toastTimer = 0;
+let notePics = {};
+let coupons = [];
+let shopList = [];
 let installedName = '';
 let iconUrl = '';
 let manifestUrl = '';
@@ -332,10 +385,10 @@ const photoLoading = new Set();
 const app = document.getElementById('app');
 
 function defaultSettings() {
-  return { rateOverride: null, dailyBudget: null, pinHash: null, pinSalt: null, pinFails: 0, pinWaitUntil: 0 };
+  return { rateOverride: null, dailyBudget: null, mascotId: null, pinHash: null, pinSalt: null, pinFails: 0, pinWaitUntil: 0 };
 }
 function freshUi() {
-  return { tab: 'overview', openDay: null, selectMode: false, selected: [], includeNotes: false, modal: null, toast: '', pinEntry: '' };
+  return { tab: 'overview', shopTab: 'coupons', shopStore: '', shopOpenOnly: false, openDay: null, selectMode: false, selected: [], includeNotes: false, modal: null, toast: '', pinEntry: '' };
 }
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
 function uid(prefix) { return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8); }
@@ -418,6 +471,7 @@ function formatMD(iso) {
   if (parts.length < 3) return iso || '';
   return Number(parts[1]) + '/' + Number(parts[2]);
 }
+function dayTabLabel(d) { return formatMD(d.date) + '(' + weekday(d.date) + ')'; }
 function formatShort(iso) { return formatMD(iso) + '（週' + weekday(iso) + '）'; }
 function daysBetween(a, b) {
   return Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
@@ -497,13 +551,10 @@ function icon(name) {
     tram: '<rect x="7" y="3" width="10" height="13" rx="2"/><path d="M7 10h10M9 20l-1-4M15 20l1-4"/>',
     bed: '<path d="M3 18V11h18v7"/><path d="M3 14h18M6 11V8h5v3"/>',
     fork: '<path d="M8 3v6a2 2 0 0 0 4 0V3M10 9v12M16 3c1.2 2 1.8 3.6 1.8 5.2S17 12 16 12v9"/>',
+    tag: '<path d="M3.5 12.5V4.5h8l9 9-8 8z"/><circle cx="8" cy="9" r="1.3"/>',
     bag: '<path d="M6 8h12l-1 12H7L6 8z"/><path d="M9 8V6.5A3 3 0 0 1 12 3.5 3 3 0 0 1 15 6.5V8"/>'
   };
   return '<svg ' + common + '>' + (paths[name] || '') + '</svg>';
-}
-function catSvg(size) {
-  const s = size || 72;
-  return '<svg class="cat" width="' + s + '" height="' + s + '" viewBox="0 0 80 64" aria-hidden="true"><ellipse cx="40" cy="40" rx="26" ry="15" fill="#f3ddb8" stroke="#1c2744" stroke-width="2.4"/><path d="M18 36 L12 16 L30 30 Z" fill="#f3ddb8" stroke="#1c2744" stroke-width="2.4" stroke-linejoin="round"/><path d="M62 36 L68 16 L50 30 Z" fill="#f3ddb8" stroke="#1c2744" stroke-width="2.4" stroke-linejoin="round"/><circle cx="31" cy="39" r="1.7" fill="#1c2744"/><circle cx="49" cy="39" r="1.7" fill="#1c2744"/><path d="M37 44 h6" stroke="#1c2744" stroke-width="1.7" stroke-linecap="round"/><ellipse cx="27" cy="53" rx="6" ry="3" fill="#f7ead4" stroke="#1c2744" stroke-width="2"/><ellipse cx="53" cy="53" rx="6" ry="3" fill="#f7ead4" stroke="#1c2744" stroke-width="2"/></svg>';
 }
 function weatherVisual(code) {
   const map = {
@@ -661,11 +712,15 @@ function load() {
     expenses = Array.isArray(data.expenses) ? data.expenses : [];
     weatherCache = data.weatherCache || null;
     rateCache = data.rateCache || null;
+    notePics = {};
+    for (const [k, v] of Object.entries(data.notePics || {})) { if (Array.isArray(v) && v.length) notePics[String(k).slice(0, 90)] = v.map((x) => clip(x, 80)).slice(0, MAX_NOTE_PICS); }
+    coupons = (Array.isArray(data.coupons) ? data.coupons : []).map((c) => normCoupon(c || {}, new Set([clip((c || {}).imageId, 80), clip((c || {}).codeId, 80)]))).slice(0, 200);
+    shopList = (Array.isArray(data.shopList) ? data.shopList : []).map((it) => normItem(it || {}, new Set((Array.isArray((it || {}).photoIds) ? it.photoIds : []).map((x) => clip(x, 80))))).slice(0, 500);
   } catch (e) { doc = null; }
 }
 function save() {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ settings, pristine, doc, expenses, weatherCache, rateCache }));
+    localStorage.setItem(KEY, JSON.stringify({ settings, pristine, doc, expenses, notePics, coupons, shopList, weatherCache, rateCache }));
   } catch (e) { toast('這台手機的空間不夠，沒能存進去。'); }
 }
 
@@ -797,6 +852,8 @@ function normalizeTrip(data) {
       footnote: clip(trip.footnote, 200)
     },
     flights, hotel, appearances,
+    coupons: (Array.isArray(data.coupons) ? data.coupons : []).slice(0, 50).map((c, i) => normCoupon({ ...(c || {}), id: clip((c && c.id) || ('seedc' + i), 40), imageId: '', codeId: '' }, new Set())),
+    shopping: (Array.isArray(data.shopping) ? data.shopping : []).slice(0, 100).map((it, i) => normItem({ ...(it || {}), id: clip((it && it.id) || ('seedi' + i), 40), photoIds: [], bought: !!(it && it.bought) }, new Set())),
     weather: { currentLocation: clip((data.weather && data.weather.currentLocation) || '', 40), locations },
     days
   };
@@ -812,6 +869,7 @@ function normEnd(end) {
 }
 function snapshot(normalized) {
   const copy = clone(normalized);
+  delete copy.coupons; delete copy.shopping;
   for (const d of copy.days) d.memo = '';
   return copy;
 }
@@ -867,7 +925,15 @@ function defaultExpenseDate() {
   if (t >= doc.trip.startDate && t <= doc.trip.endDate) return t;
   return doc.trip.startDate;
 }
+function takeSeeds(normalized) {
+  const seeds = { coupons: normalized.coupons || [], shopping: normalized.shopping || [] };
+  delete normalized.coupons; delete normalized.shopping;
+  return seeds;
+}
 function applyTrip(normalized, keepMemos) {
+  const seeds = takeSeeds(normalized);
+  for (const c of seeds.coupons) if (!coupons.some((x) => x.id === c.id)) coupons.push(c);
+  for (const it of seeds.shopping) if (!shopList.some((x) => x.id === it.id)) shopList.push(it);
   const memos = {};
   if (keepMemos && doc) for (const d of doc.days) memos[d.id] = d.memo || '';
   pristine = snapshot(normalized);
@@ -889,6 +955,7 @@ async function applyBackup(data) {
   const state = data.state || {};
   if (!state.doc) throw new Error('備份裡沒有行程');
   const normalized = normalizeTrip(state.doc);
+  takeSeeds(normalized);
   const photos = {};
   for (const [id, url] of Object.entries(data.photos || {})) {
     const blob = dataUrlToBlob(url);
@@ -896,10 +963,12 @@ async function applyBackup(data) {
   }
   const keep = { pinHash: settings.pinHash, pinSalt: settings.pinSalt, pinFails: settings.pinFails, pinWaitUntil: settings.pinWaitUntil };
   const pub = state.settings || {};
+  const mid = clip(pub.mascotId, 80);
   settings = {
     ...defaultSettings(),
     rateOverride: pub.rateOverride > 0 ? Number(pub.rateOverride) : null,
     dailyBudget: pub.dailyBudget > 0 ? Math.round(Number(pub.dailyBudget)) : null,
+    mascotId: mid && photos[mid] ? mid : null,
     ...keep
   };
   await idbClear();
@@ -920,6 +989,14 @@ async function applyBackup(data) {
   weatherCache = state.weatherCache || null;
   rateCache = state.rateCache || null;
   pristine = state.pristine ? snapshot(normalizeTrip(state.pristine)) : snapshot(normalized);
+  const have = new Set(Object.keys(photos));
+  notePics = {};
+  for (const [k, v] of Object.entries(state.notePics || {})) {
+    const ids = (Array.isArray(v) ? v : []).map((x) => clip(x, 80)).filter((x) => have.has(x)).slice(0, MAX_NOTE_PICS);
+    if (ids.length) notePics[String(k).slice(0, 90)] = ids;
+  }
+  coupons = (Array.isArray(state.coupons) ? state.coupons : []).map((c) => normCoupon(c || {}, have)).slice(0, 200);
+  shopList = (Array.isArray(state.shopList) ? state.shopList : []).map((it) => normItem(it || {}, have)).slice(0, 500);
   doc = normalized;
   ui.openDay = pickOpenDay();
   ui.tab = 'overview';
@@ -934,21 +1011,21 @@ async function handleFile(file) {
   if (!file) return;
   let data;
   try {
-    if (file.size > 12 * 1024 * 1024) throw new Error('檔案超過 12MB');
+    if (file.size > 150 * 1024 * 1024) throw new Error('檔案超過 150MB');
     data = JSON.parse(await file.text());
   } catch (e) {
-    toast(e.message && String(e.message).includes('12MB') ? e.message : '這個檔案讀不起來，請確認是 JSON');
+    toast(e.message && String(e.message).includes('150MB') ? e.message : '這個檔案讀不起來，請確認是 JSON');
     return;
   }
   const kind = detectKind(data);
   if (kind === 'days') { toast('這是分享出來的幾天，不是完整旅程檔。'); return; }
   if (!kind) { toast('認不出這個檔案。需要旅程檔或完整備份。'); return; }
   if (doc && kind === 'trip') {
-    const ok = await confirmSheet('匯入新的旅程檔會取代現在的行程。旅費、收據和畫面鎖會留著。同一天編號的備忘會盡量保留。', '取代行程');
+    const ok = await confirmSheet('匯入新的旅程檔會取代現在的行程。旅費、收據、吉祥物圖片和畫面鎖會留著。同一天編號的備註會盡量保留。', '取代行程');
     if (!ok) return;
   }
   if (doc && kind === 'backup') {
-    const ok = await confirmSheet('匯入完整備份會取代行程、備忘、旅費和收據。畫面鎖維持這台手機現在的設定。', '匯入備份');
+    const ok = await confirmSheet('匯入完整備份會取代行程、備註與圖片、吉祥物圖片、優惠券、購物清單、旅費和收據。畫面鎖維持這台手機現在的設定。', '匯入備份');
     if (!ok) return;
   }
   ui.modal = { type: 'busy', label: '正在放進這台手機…' };
@@ -1283,20 +1360,598 @@ async function attachPhoto(file) {
   } catch (e) { toast('這張照片讀不起來'); }
 }
 async function hydratePhotos() {
-  for (const e of expenses) {
-    if (!e.photoId || photoUrls.has(e.photoId) || photoLoading.has(e.photoId)) continue;
-    photoLoading.add(e.photoId);
+  for (const pid of allPhotoIds()) {
+    if (photoUrls.has(pid) || photoLoading.has(pid)) continue;
+    photoLoading.add(pid);
     try {
-      const blob = await idbGet(e.photoId);
+      const blob = await idbGet(pid);
       if (blob) {
-        photoUrls.set(e.photoId, URL.createObjectURL(blob));
-        document.querySelectorAll('[data-photo="' + CSS.escape(e.photoId) + '"]').forEach((img) => {
-          img.src = photoUrls.get(e.photoId);
+        photoUrls.set(pid, URL.createObjectURL(blob));
+        document.querySelectorAll('[data-photo="' + CSS.escape(pid) + '"]').forEach((img) => {
+          img.src = photoUrls.get(pid);
         });
       }
     } catch (err) {}
-    photoLoading.delete(e.photoId);
+    photoLoading.delete(pid);
   }
+}
+
+// ===== original travel-bear stickers (inline SVG, no external images) =====
+function drawBear(pose, sil) {
+  const F = (c) => (sil ? '#fff' : c);
+  const sw = sil ? ' stroke="#fff" stroke-width="9" stroke-linejoin="round"' : '';
+  const el = (cx, cy, rx, ry, fill) => '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + rx + '" ry="' + ry + '" fill="' + F(fill) + '"' + sw + '/>';
+  const pt = (d, fill) => '<path d="' + d + '" fill="' + F(fill) + '"' + sw + '/>';
+  const ln = (d, w, col) => '<path d="' + d + '" fill="none" stroke="' + (sil ? '#fff' : col) + '" stroke-width="' + (sil ? w + 9 : w) + '" stroke-linecap="round" stroke-linejoin="round"/>';
+  const dt = (s) => (sil ? '' : s);
+  const FUR = '#c99563';
+  const CREAM = '#f6ead6';
+  const INK = '#2c2118';
+  const SCARF = '#d9a441';
+  const SCARF2 = '#b78428';
+  let s = '';
+  if (pose !== 'face') {
+    s += el(45, 118, 11, 6.5, FUR) + el(75, 118, 11, 6.5, FUR);
+    s += el(60, 98, 28, 22, FUR);
+    s += dt(el(60, 102, 15, 13, CREAM));
+    if (pose === 'wave') {
+      s += ln('M36 94 Q24 104 22 114', 11, FUR);
+      s += ln('M84 90 Q100 74 104 54', 11, FUR);
+      s += dt(el(104, 50, 7.5, 6.2, FUR) + el(105, 49, 3.4, 2.6, CREAM));
+    } else if (pose === 'cheer') {
+      s += ln('M36 92 Q18 76 16 56', 11, FUR) + ln('M84 92 Q102 76 104 56', 11, FUR);
+      s += dt(el(16, 52, 7.5, 6.2, FUR) + el(104, 52, 7.5, 6.2, FUR));
+      s += dt('<g transform="translate(2,22)"><ellipse cx="14" cy="20" rx="13" ry="6" fill="#7a3f24"/><path d="M3 19 Q14 6 25 19 Z" fill="#f3d7a4"/><path d="M7 16 Q11 10 14 17 Q17 9 22 16" fill="none" stroke="#c48a3a" stroke-width="1.4" stroke-linecap="round"/><rect x="23" y="8" width="1.6" height="14" rx="0.8" fill="#5a3a24" transform="rotate(18 24 15)"/><path d="M8 2 Q7 -5 11 -1" fill="none" stroke="#7ba3b0" stroke-width="1.6" stroke-linecap="round"/><path d="M15 0 Q16 -7 19 -2" fill="none" stroke="#7ba3b0" stroke-width="1.6" stroke-linecap="round"/></g>');
+    } else if (pose === 'sleep') {
+      s += ln('M38 96 Q60 108 82 96', 11, FUR);
+      s += dt('<text x="94" y="86" font-size="15" font-weight="800" fill="#1c2744" font-family="sans-serif">Z</text><text x="106" y="74" font-size="10" font-weight="800" fill="#1c2744" font-family="sans-serif">z</text>');
+    }
+  }
+  const tilt = pose === 'sleep' ? ' transform="rotate(-8 60 52)"' : '';
+  s += '<g' + tilt + '>';
+  s += el(40, 22, 10, 12, FUR) + el(80, 22, 10, 12, FUR);
+  s += dt(el(40, 24, 5, 6, '#edc4a8') + el(80, 24, 5, 6, '#edc4a8'));
+  s += el(60, 16, 6, 5, FUR);
+  s += el(60, 54, 34, 32, FUR);
+  if (pose === 'sleep') {
+    s += dt(ln('M39 51 Q47 56 54 51', 2.4, INK) + ln('M66 51 Q73 56 81 51', 2.4, INK));
+    s += dt(el(60, 68, 14, 10, CREAM) + el(60, 64, 4.2, 2.8, INK) + ln('M54 73 Q60 73.5 66 73', 1.7, INK));
+  } else {
+    s += dt(el(46, 52, 7.8, 6.4, '#fffaf3') + el(74, 52, 7.8, 6.4, '#fffaf3'));
+    s += dt(el(46.3, 54.8, 3.1, 3.2, INK) + el(74.3, 54.8, 3.1, 3.2, INK));
+    s += dt(el(47.4, 53.6, 1.05, 1.05, '#fff') + el(75.4, 53.6, 1.05, 1.05, '#fff'));
+    s += dt(pt('M38 45 Q46 43 54 48 L54 52 Q46 48 38 50 Z', FUR) + pt('M66 48 Q74 43 82 45 L82 50 Q74 48 66 52 Z', FUR));
+    s += dt(ln('M39 50.5 Q46 48 54 51', 1.8, INK) + ln('M66 51 Q74 48 81 50.5', 1.8, INK));
+    s += dt(ln('M38 41 Q43 38 50 41', 1.5, INK) + ln('M70 39.5 Q77 41 82 43', 1.5, INK));
+    s += dt(el(60, 68, 14.5, 10.5, CREAM) + el(60, 64.2, 4.4, 3, INK) + el(60, 63.2, 1.5, 0.8, '#5a3a24'));
+    s += dt(ln('M54 73 Q60 73.4 66 73', 1.7, INK));
+  }
+  s += '</g>';
+  if (pose === 'face') {
+    s += pt('M32 82 Q60 92 88 82 Q86 90 60 93 Q34 90 32 82 Z', SCARF);
+    s += dt(pt('M70 88 Q90 96 94 114 Q85 106 74 96 Z', SCARF) + pt('M74 90 Q92 102 88 118 Q79 108 70 96 Z', SCARF2));
+  } else {
+    s += pt('M34 78 Q60 88 86 78 Q84 86 60 88 Q36 86 34 78 Z', SCARF);
+    s += dt(pt('M68 84 Q86 92 90 110 Q82 102 72 92 Z', SCARF) + pt('M72 86 Q88 98 84 116 Q76 104 68 92 Z', SCARF2));
+  }
+  return s;
+}
+function mascotImg(size) {
+  const s = size || 72;
+  const id = settings.mascotId;
+  const src = (id && photoUrls.has(id)) ? ' src="' + esc(photoUrls.get(id)) + '"' : '';
+  return '<img class="bear mascot" width="' + s + '" height="' + s + '" alt="" data-photo="' + esc(id) + '"' + src + '>';
+}
+function bear(pose, size) {
+  if (settings.mascotId) return mascotImg(size);
+  const P = ['face', 'wave', 'cheer', 'sleep'].includes(pose) ? pose : 'face';
+  const full = P !== 'face';
+  const w = full ? 120 : 108;
+  const h = full ? 126 : 118;
+  const s = size || 72;
+  const vb = full ? '0 0 120 126' : '8 4 104 116';
+  return '<svg class="bear" width="' + s + '" height="' + Math.round(s * h / w) + '" viewBox="' + vb + '" aria-hidden="true">' + drawBear(P, true) + drawBear(P, false) + '</svg>';
+}
+
+function pageHead(eye, title, pose) {
+  return '<div class="pagehead"><div><p class="eyebrow">' + esc(eye) + '</p><h1><span class="mark">' + esc(title) + '</span></h1></div>' + bear(pose, 64) + '</div>';
+}
+
+// ===== pictures stored only in this phone's IndexedDB =====
+const PIC_MAX = { note: [1280, 0.78], coupon: [1600, 0.86], item: [960, 0.76] };
+const MAX_NOTE_PICS = 24;
+const MAX_ITEM_PICS = 6;
+let wakeLock = null;
+async function compressPic(file, kind) {
+  const spec = PIC_MAX[kind] || PIC_MAX.note;
+  const canvas = await fileToCanvas(file, spec[0]);
+  const blob = await canvasBlob(canvas, spec[1]);
+  if (!blob) throw new Error('blob');
+  return blob;
+}
+async function ensureUrl(id) {
+  if (!id) return '';
+  if (photoUrls.has(id)) return photoUrls.get(id);
+  try {
+    const blob = await idbGet(id);
+    if (blob) { const u = URL.createObjectURL(blob); photoUrls.set(id, u); return u; }
+  } catch (e) {}
+  return '';
+}
+async function dropPic(id) {
+  if (!id) return;
+  try { await idbDel(id); } catch (e) {}
+  if (photoUrls.has(id)) { URL.revokeObjectURL(photoUrls.get(id)); photoUrls.delete(id); }
+}
+function setPicBlob(id, blob, url) {
+  if (photoUrls.has(id) && photoUrls.get(id) !== url) URL.revokeObjectURL(photoUrls.get(id));
+  photoUrls.set(id, url || URL.createObjectURL(blob));
+}
+function picImg(id, cls) {
+  return '<img class="' + cls + '" alt="" data-photo="' + esc(id) + '"' + (photoUrls.has(id) ? ' src="' + esc(photoUrls.get(id)) + '"' : '') + '>';
+}
+function allPhotoIds() {
+  const s = new Set();
+  expenses.forEach((e) => { if (e.photoId) s.add(e.photoId); });
+  Object.values(notePics).forEach((a) => a.forEach((id) => s.add(id)));
+  coupons.forEach((c) => { if (c.imageId) s.add(c.imageId); if (c.codeId) s.add(c.codeId); });
+  shopList.forEach((it) => (it.photoIds || []).forEach((id) => s.add(id)));
+  if (settings.mascotId) s.add(settings.mascotId);
+  return [...s];
+}
+const MASCOT_ID = 'mascot';
+const MCROP = 240;
+function mascotCrop(m) {
+  const z = Math.max(1, Math.min(3, Number(m.zoom) || 1));
+  const crop = Math.min(m.imgW, m.imgH) / z;
+  let x = (m.imgW - crop) / 2 + (Number(m.panX) || 0);
+  let y = (m.imgH - crop) / 2 + (Number(m.panY) || 0);
+  x = Math.max(0, Math.min(Math.max(0, m.imgW - crop), x));
+  y = Math.max(0, Math.min(Math.max(0, m.imgH - crop), y));
+  return { z, crop, x, y };
+}
+function clampMascotPan(m) {
+  const c = mascotCrop(m);
+  m.zoom = c.z;
+  m.panX = c.x - (m.imgW - c.crop) / 2;
+  m.panY = c.y - (m.imgH - c.crop) / 2;
+}
+function mascotPreviewStyle(m) {
+  const c = mascotCrop(m);
+  const sc = MCROP / c.crop;
+  return 'width:' + (m.imgW * sc) + 'px;height:' + (m.imgH * sc) + 'px;left:' + (-c.x * sc) + 'px;top:' + (-c.y * sc) + 'px';
+}
+function updateMascotCropPreview() {
+  const m = ui.modal;
+  if (!m || m.type !== 'mascot') return;
+  const img = document.querySelector('.mcrop-stage img');
+  if (img) img.setAttribute('style', mascotPreviewStyle(m));
+}
+async function openMascotCrop(file) {
+  if (!file) return;
+  if (file.size > 25 * 1024 * 1024) { toast('圖片太大，請換一張 25MB 以內的'); return; }
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    if (ui.modal && ui.modal.type === 'mascot' && ui.modal.srcUrl) URL.revokeObjectURL(ui.modal.srcUrl);
+    ui.modal = { type: 'mascot', srcUrl: url, imgW: img.naturalWidth, imgH: img.naturalHeight, zoom: 1, panX: 0, panY: 0 };
+    render();
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); toast('這張圖片讀不起來'); };
+  img.src = url;
+}
+async function saveMascot() {
+  const m = ui.modal;
+  if (!m || m.type !== 'mascot' || !m.srcUrl) return;
+  try {
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = m.srcUrl; });
+    const c = mascotCrop(m);
+    const canvas = document.createElement('canvas');
+    canvas.width = 512; canvas.height = 512;
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#f3eee2';
+    g.fillRect(0, 0, 512, 512);
+    g.drawImage(img, c.x, c.y, c.crop, c.crop, 0, 0, 512, 512);
+    const blob = await canvasBlob(canvas, 0.86);
+    if (!blob) throw new Error('blob');
+    const old = settings.mascotId;
+    await idbPut(MASCOT_ID, blob);
+    setPicBlob(MASCOT_ID, blob);
+    settings.mascotId = MASCOT_ID;
+    if (old && old !== MASCOT_ID) await dropPic(old);
+    URL.revokeObjectURL(m.srcUrl);
+    m.srcUrl = '';
+    ui.modal = null;
+    save(); render();
+    toast('吉祥物圖片已換成你的圖');
+  } catch (e) { toast('這張圖片處理失敗'); }
+}
+async function resetMascot() {
+  const ok = await confirmSheet('恢復成手帳預設的小熊？你換成的圖會從這台手機刪掉。', '恢復預設小熊');
+  if (!ok) return;
+  const id = settings.mascotId;
+  settings.mascotId = null;
+  if (id) await dropPic(id);
+  save(); render();
+  toast('已恢復預設小熊');
+}
+function splitCtx(ctx) { const i = String(ctx).indexOf(':'); return [String(ctx).slice(0, i), String(ctx).slice(i + 1)]; }
+function picsFor(ctx) {
+  const [kind, key] = splitCtx(ctx);
+  if (kind === 'coupon') { const c = coupons.find((x) => x.id === key); return c ? [c.imageId, c.codeId].filter(Boolean) : []; }
+  if (kind === 'item') { const it = shopList.find((x) => x.id === key); return it ? (it.photoIds || []).slice() : []; }
+  return (notePics[ctx] || []).slice();
+}
+function canDeletePic(ctx) { const k = splitCtx(ctx)[0]; return k === 'd' || k === 'a' || k === 'item'; }
+function picStrip(ctx, deletable) {
+  const ids = picsFor(ctx);
+  if (!ids.length) return '';
+  return '<div class="pics">' + ids.map((id, i) => '<div class="pic"><button type="button" class="picbtn" data-act="view-pic" data-ctx="' + esc(ctx) + '" data-i="' + i + '" aria-label="放大圖片">' + picImg(id, 'picimg') + '</button>' + (deletable ? '<button type="button" class="picx" data-act="del-pic" data-ctx="' + esc(ctx) + '" data-id="' + esc(id) + '" aria-label="刪除圖片">×</button>' : '') + '</div>').join('') + '</div>';
+}
+function picAddBtn(ctx, label) {
+  return '<label class="btn">' + esc(label || '＋ 加入圖片（相簿／拍照）') + '<input type="file" accept="image/*" multiple hidden data-file="note-pics" data-ctx="' + esc(ctx) + '"></label>';
+}
+async function addNotePics(ctx, files) {
+  if (!files.length) return;
+  const list = notePics[ctx] || (notePics[ctx] = []);
+  let added = 0; let failed = 0; let full = false;
+  toast('正在處理圖片…');
+  for (const f of files) {
+    if (list.length >= MAX_NOTE_PICS) { full = true; break; }
+    try {
+      const blob = await compressPic(f, 'note');
+      const id = uid('n');
+      await idbPut(id, blob);
+      setPicBlob(id, blob);
+      list.push(id);
+      added += 1;
+    } catch (e) { failed += 1; }
+  }
+  if (!list.length) delete notePics[ctx];
+  save(); render();
+  toast(full ? '一則備註最多 ' + MAX_NOTE_PICS + ' 張圖片' : (failed ? '有 ' + failed + ' 張讀不起來' : '已加入 ' + added + ' 張圖片'));
+}
+async function deletePicCtx(ctx, id) {
+  const [kind, key] = splitCtx(ctx);
+  if (kind === 'item') {
+    const it = shopList.find((x) => x.id === key);
+    if (!it) return;
+    it.photoIds = (it.photoIds || []).filter((x) => x !== id);
+  } else if (kind === 'd' || kind === 'a') {
+    notePics[ctx] = (notePics[ctx] || []).filter((x) => x !== id);
+    if (!notePics[ctx].length) delete notePics[ctx];
+  } else return;
+  await dropPic(id);
+  save();
+}
+async function confirmDeletePic(ctx, id) {
+  const ok = await confirmSheet('刪掉這張圖片？', '刪除');
+  if (!ok) return;
+  await deletePicCtx(ctx, id);
+  render();
+}
+function openViewer(ctx, i) {
+  if (!picsFor(ctx).length) return;
+  const bright = splitCtx(ctx)[0] === 'coupon';
+  ui.modal = { type: 'viewer', ctx, i: i || 0, bright };
+  if (bright && navigator.wakeLock && navigator.wakeLock.request) {
+    navigator.wakeLock.request('screen').then((l) => { wakeLock = l; }).catch(() => {});
+  }
+  render();
+}
+async function viewerDelete() {
+  const m = ui.modal;
+  if (!m || m.type !== 'viewer') return;
+  const id = picsFor(m.ctx)[m.i];
+  if (!id) return;
+  const ok = await confirmSheet('刪掉這張圖片？', '刪除');
+  if (!ok) { ui.modal = m; render(); return; }
+  await deletePicCtx(m.ctx, id);
+  const left = picsFor(m.ctx).length;
+  ui.modal = left ? { ...m, i: Math.min(m.i, left - 1) } : null;
+  render();
+}
+function releaseModalUrls(m) {
+  if (!m) return;
+  const kill = (x) => { if (x && x.blob && x.url) { URL.revokeObjectURL(x.url); x.blob = null; } };
+  if (m.type === 'item') (m.photos || []).forEach(kill);
+  if (m.type === 'coupon' && m.slots) { kill(m.slots.img); kill(m.slots.code); }
+  if (m.type === 'mascot' && m.srcUrl) { URL.revokeObjectURL(m.srcUrl); m.srcUrl = ''; }
+}
+function releaseWake() {
+  if (wakeLock) { try { wakeLock.release(); } catch (e) {} wakeLock = null; }
+}
+
+// ===== coupons =====
+function normCoupon(c, have) {
+  const ok = (id) => { const v = clip(id, 80); return v && have.has(v) ? v : ''; };
+  return {
+    id: clip(c.id || uid('c'), 40),
+    title: clip(c.title, 80),
+    store: clip(c.store, 60),
+    discount: clip(c.discount, 300),
+    expiry: /^\d{4}-\d{2}-\d{2}$/.test(c.expiry || '') ? c.expiry : '',
+    used: !!c.used,
+    imageId: ok(c.imageId),
+    codeId: ok(c.codeId),
+    createdAt: clip(c.createdAt || new Date().toISOString(), 40)
+  };
+}
+function couponStatus(c) {
+  if (c.used) return { group: 2, cls: 'muted', text: '已使用' };
+  if (!c.expiry) return { group: 0, text: '' };
+  const n = daysBetween(todayISO(doc && doc.trip.timezone), c.expiry);
+  if (n < 0) return { group: 1, cls: 'danger', text: '已過期' };
+  if (n === 0) return { group: 0, cls: 'hot', text: '今天到期' };
+  if (n <= 3) return { group: 0, cls: 'hot', text: '快到期・剩 ' + n + ' 天' };
+  return { group: 0, cls: 'ok', text: '還有 ' + n + ' 天' };
+}
+function sortedCoupons() {
+  return coupons.map((c) => ({ c, st: couponStatus(c) })).sort((a, b) => {
+    if (a.st.group !== b.st.group) return a.st.group - b.st.group;
+    const ea = a.c.expiry || '9999-99-99'; const eb = b.c.expiry || '9999-99-99';
+    if (ea !== eb) return ea.localeCompare(eb);
+    return (a.c.createdAt || '').localeCompare(b.c.createdAt || '');
+  });
+}
+function renderCoupons() {
+  let html = '<div class="stack"><button type="button" class="btn primary block" data-act="add-coupon">＋ 新增優惠券</button></div>';
+  html += '<p class="hint">圖片和條碼只存在這台手機，不會上傳。點圖片會全螢幕變白底，可以直接給店員掃。依到期日排序。</p>';
+  if (!coupons.length) return html + '<section class="card empty">' + bear('sleep', 84) + '<div><p>還沒有優惠券。</p><p class="hint">按上面的按鈕，拍照或選截圖。</p></div></section>';
+  for (const { c, st } of sortedCoupons()) {
+    html += '<section class="card coupon' + (c.used ? ' used' : '') + '"><div class="row">';
+    if (c.imageId) html += '<div class="pic"><button type="button" class="picbtn big" data-act="view-pic" data-ctx="coupon:' + esc(c.id) + '" data-i="0" aria-label="全螢幕看優惠券">' + picImg(c.imageId, 'picimg') + '</button></div>';
+    else html += '<div class="picph">無圖</div>';
+    html += '<div class="grow"><h3>' + esc(c.title || c.store || '優惠券') + '</h3>';
+    if (c.store) html += '<p class="sub">' + esc(c.store) + '</p>';
+    if (c.discount) html += '<p class="note">' + esc(c.discount) + '</p>';
+    html += '<p class="meta" style="margin-top:6px">' + (c.expiry ? '到期 ' + esc(formatShort(c.expiry)) : '沒有到期日') + '</p>';
+    if (st.text) html += '<p style="margin-top:4px"><span class="badge ' + st.cls + '">' + esc(st.text) + '</span></p>';
+    html += '</div></div><div class="tools">';
+    if (c.codeId) html += '<button type="button" class="btn" data-act="view-pic" data-ctx="coupon:' + esc(c.id) + '" data-i="' + (c.imageId ? 1 : 0) + '">看條碼／QR</button>';
+    html += '<label class="checkline"><input type="checkbox" data-change="coupon-used" data-id="' + esc(c.id) + '"' + (c.used ? ' checked' : '') + '>已使用</label>';
+    html += '<button type="button" class="btn" data-act="edit-coupon" data-id="' + esc(c.id) + '">編輯</button></div></section>';
+  }
+  return html;
+}
+async function openCouponForm(id) {
+  const c = id ? coupons.find((x) => x.id === id) : null;
+  if (id && !c) return;
+  const slot = async (pid) => ({ id: pid || '', blob: null, url: pid ? await ensureUrl(pid) : '', removed: false });
+  ui.modal = {
+    type: 'coupon', couponId: c ? c.id : null, createdAt: c ? c.createdAt : '',
+    draft: c ? { title: c.title, store: c.store, discount: c.discount, expiry: c.expiry, used: c.used }
+      : { title: '', store: '', discount: '', expiry: '', used: false },
+    slots: { img: await slot(c && c.imageId), code: await slot(c && c.codeId) }
+  };
+  render();
+}
+async function setSlot(key, file) {
+  const m = ui.modal;
+  if (!m || m.type !== 'coupon' || !file) return;
+  try {
+    const blob = await compressPic(file, 'coupon');
+    const s = m.slots[key];
+    if (s.blob && s.url) URL.revokeObjectURL(s.url);
+    s.blob = blob; s.url = URL.createObjectURL(blob); s.removed = false;
+    render();
+  } catch (e) { toast('這張圖片讀不起來'); }
+}
+function slotRemove(key) {
+  const m = ui.modal;
+  if (!m || m.type !== 'coupon') return;
+  const s = m.slots[key];
+  if (s.blob && s.url) URL.revokeObjectURL(s.url);
+  s.blob = null; s.url = ''; s.removed = true;
+  render();
+}
+async function saveCoupon() {
+  const m = ui.modal;
+  if (!m || m.type !== 'coupon') return;
+  const d = m.draft;
+  if (!String(d.title || '').trim() && !String(d.store || '').trim()) { toast('請寫標題或店家'); return; }
+  const ids = {};
+  for (const key of ['img', 'code']) {
+    const s = m.slots[key];
+    let pid = s.id;
+    if (s.removed && pid && !s.blob) { await dropPic(pid); pid = ''; }
+    if (s.blob) {
+      pid = pid || uid('c');
+      await idbPut(pid, s.blob);
+      setPicBlob(pid, s.blob, s.url);
+      s.blob = null;
+    }
+    ids[key] = pid || '';
+  }
+  const item = normCoupon({
+    id: m.couponId || uid('c'), title: String(d.title || '').trim(), store: String(d.store || '').trim(),
+    discount: String(d.discount || '').trim(), expiry: d.expiry, used: !!d.used,
+    imageId: ids.img, codeId: ids.code, createdAt: m.createdAt || new Date().toISOString()
+  }, new Set([ids.img, ids.code].filter(Boolean)));
+  const i = coupons.findIndex((x) => x.id === item.id);
+  if (i >= 0) coupons[i] = item; else coupons.push(item);
+  ui.modal = null; ui.shopTab = 'coupons';
+  save(); render(); toast('優惠券已存');
+}
+async function deleteCoupon() {
+  const m = ui.modal;
+  if (!m || !m.couponId) return;
+  const ok = await confirmSheet('刪掉這張優惠券和它的圖片？', '刪除');
+  if (!ok) { ui.modal = m; render(); return; }
+  const c = coupons.find((x) => x.id === m.couponId);
+  if (c) { await dropPic(c.imageId); await dropPic(c.codeId); }
+  coupons = coupons.filter((x) => x.id !== m.couponId);
+  releaseModalUrls(m);
+  ui.modal = null; save(); render();
+}
+
+// ===== shopping list =====
+function normItem(it, have) {
+  const price = Number(it.price);
+  const qty = Math.round(Number(it.qty));
+  return {
+    id: clip(it.id || uid('i'), 40),
+    name: clip(it.name, 80),
+    qty: Number.isFinite(qty) && qty > 0 ? Math.min(qty, 999) : 1,
+    store: clip(it.store, 60),
+    addr: clip(it.addr, 200),
+    map: safeUrl(it.map),
+    price: Number.isFinite(price) && price > 0 ? Math.round(price) : null,
+    note: clip(it.note, 300),
+    bought: !!it.bought,
+    photoIds: (Array.isArray(it.photoIds) ? it.photoIds : []).map((x) => clip(x, 80)).filter((x) => have.has(x)).slice(0, MAX_ITEM_PICS),
+    createdAt: clip(it.createdAt || new Date().toISOString(), 40)
+  };
+}
+function storeMapHref(it) { return it.map || mapsSearchUrl(it.store, it.addr); }
+function renderItems() {
+  const rate = currentRate().value;
+  const filter = ui.shopStore || '';
+  let list = shopList.filter((it) => (filter === '' ? true : (filter === '__none' ? !it.store : it.store === filter)));
+  if (ui.shopOpenOnly) list = list.filter((it) => !it.bought);
+  const stores = [...new Set(shopList.map((it) => it.store).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const hasNone = shopList.some((it) => !it.store);
+  const open = shopList.filter((it) => !it.bought);
+  const sum = open.reduce((t, it) => t + (it.price || 0) * it.qty, 0);
+  const twd = toTWD(sum, 'JPY', rate);
+  let html = '<div class="stack"><button type="button" class="btn primary block" data-act="add-item">＋ 新增商品</button></div>';
+  if (!shopList.length) return html + '<section class="card empty">' + bear('sleep', 84) + '<div><p>還沒有要買的東西。</p><p class="hint">加上商品照片、要去哪一家買，到店裡直接對照。</p></div></section>';
+  html += '<section class="card"><p class="eyebrow">TO BUY</p><p><b>還沒買 ' + open.length + ' 項</b>，已買 ' + (shopList.length - open.length) + ' 項</p><p class="sub">預估 ' + fmtJPY(sum) + (twd != null ? '（約 ' + fmtTWD(twd) + '）' : '') + '，沒填價格的不算</p></section>';
+  html += '<div class="chips"><button type="button" class="chip' + (filter === '' ? ' on' : '') + '" data-act="shop-filter" data-store="">全部</button>';
+  for (const s of stores) html += '<button type="button" class="chip' + (filter === s ? ' on' : '') + '" data-act="shop-filter" data-store="' + esc(s) + '">' + esc(s) + '</button>';
+  if (hasNone) html += '<button type="button" class="chip' + (filter === '__none' ? ' on' : '') + '" data-act="shop-filter" data-store="__none">未指定店</button>';
+  html += '</div><div class="tools"><label class="checkline"><input type="checkbox" data-change="shop-open-only"' + (ui.shopOpenOnly ? ' checked' : '') + '>只看還沒買的</label><button type="button" class="btn" data-act="share-list">分享清單文字</button></div>';
+  if (!list.length) return html + '<p class="note">這個條件下沒有商品。</p>';
+  const groups = new Map();
+  for (const it of list) { const k = it.store || ''; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(it); }
+  const keys = [...groups.keys()].sort((a, b) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b)));
+  for (const k of keys) {
+    const items = groups.get(k).slice().sort((a, b) => (a.bought === b.bought ? (a.createdAt || '').localeCompare(b.createdAt || '') : (a.bought ? 1 : -1)));
+    const withMap = items.find((it) => it.map || it.addr) || items[0];
+    const sub = items.filter((it) => !it.bought).reduce((t, it) => t + (it.price || 0) * it.qty, 0);
+    html += '<section class="card"><div class="row"><div class="grow"><h3>' + esc(k || '未指定店') + '</h3><p class="sub">' + items.filter((it) => !it.bought).length + ' 項待買' + (sub ? ' · 預估 ' + fmtJPY(sub) : '') + '</p>';
+    if (withMap && withMap.addr) html += '<p class="addr">' + esc(withMap.addr) + '</p>';
+    html += '</div>';
+    if (k) html += linkBtn(storeMapHref(withMap), 'Google Maps');
+    html += '</div>';
+    for (const it of items) {
+      html += '<div class="item' + (it.bought ? ' done' : '') + '"><label class="checkhit"><input type="checkbox" data-change="item-bought" data-id="' + esc(it.id) + '"' + (it.bought ? ' checked' : '') + ' aria-label="已買"></label><div class="grow"><p class="iname"><b>' + esc(it.name || '商品') + '</b> × ' + it.qty + '</p>';
+      if (it.price) html += '<p class="sub">' + fmtJPY(it.price) + (it.qty > 1 ? ' × ' + it.qty + ' = ' + fmtJPY(it.price * it.qty) : '') + '</p>';
+      if (it.note) html += '<p class="note">' + esc(it.note) + '</p>';
+      html += picStrip('item:' + it.id, false) + '</div><button type="button" class="btn" data-act="edit-item" data-id="' + esc(it.id) + '">編輯</button></div>';
+    }
+    html += '</section>';
+  }
+  return html;
+}
+function shoppingText() {
+  const open = shopList.filter((it) => !it.bought);
+  if (!open.length) return '';
+  const groups = new Map();
+  for (const it of open) { const k = it.store || '未指定店'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(it); }
+  const lines = ['須購買商品'];
+  for (const [k, items] of groups) {
+    lines.push('', '【' + k + '】');
+    for (const it of items) lines.push('□ ' + it.name + ' ×' + it.qty + (it.price ? '（約 ¥' + it.price * it.qty + '）' : '') + (it.note ? ' ' + it.note : ''));
+  }
+  return lines.join('\n');
+}
+async function openItemForm(id) {
+  const it = id ? shopList.find((x) => x.id === id) : null;
+  if (id && !it) return;
+  const photos = [];
+  if (it) for (const pid of it.photoIds || []) photos.push({ id: pid, blob: null, url: await ensureUrl(pid) });
+  ui.modal = {
+    type: 'item', itemId: it ? it.id : null, createdAt: it ? it.createdAt : '', bought: it ? it.bought : false,
+    draft: it ? { name: it.name, qty: String(it.qty), price: it.price ? String(it.price) : '', store: it.store, addr: it.addr, map: it.map, note: it.note }
+      : { name: '', qty: '1', price: '', store: ui.shopStore && ui.shopStore !== '__none' ? ui.shopStore : '', addr: '', map: '', note: '' },
+    photos, removed: []
+  };
+  render();
+}
+async function addItemPhotos(files) {
+  const m = ui.modal;
+  if (!m || m.type !== 'item' || !files.length) return;
+  let failed = 0;
+  for (const f of files) {
+    if (m.photos.length >= MAX_ITEM_PICS) { toast('最多 ' + MAX_ITEM_PICS + ' 張'); break; }
+    try {
+      const blob = await compressPic(f, 'item');
+      m.photos.push({ id: '', blob, url: URL.createObjectURL(blob) });
+    } catch (e) { failed += 1; }
+  }
+  render();
+  if (failed) toast('有 ' + failed + ' 張讀不起來');
+}
+function formRemovePhoto(i) {
+  const m = ui.modal;
+  if (!m || m.type !== 'item') return;
+  const p = m.photos[i];
+  if (!p) return;
+  if (p.blob && p.url) URL.revokeObjectURL(p.url);
+  if (p.id) m.removed.push(p.id);
+  m.photos.splice(i, 1);
+  render();
+}
+async function saveItem() {
+  const m = ui.modal;
+  if (!m || m.type !== 'item') return;
+  const d = m.draft;
+  if (!String(d.name || '').trim()) { toast('請寫商品名稱'); return; }
+  for (const pid of m.removed) await dropPic(pid);
+  const ids = [];
+  for (const p of m.photos) {
+    if (p.blob) {
+      const pid = p.id || uid('i');
+      await idbPut(pid, p.blob);
+      setPicBlob(pid, p.blob, p.url);
+      p.id = pid; p.blob = null;
+    }
+    ids.push(p.id);
+  }
+  const item = normItem({
+    id: m.itemId || uid('i'), name: String(d.name).trim(), qty: d.qty, price: String(d.price || '').replace(/[,，\s]/g, ''),
+    store: String(d.store || '').trim(), addr: String(d.addr || '').trim(), map: String(d.map || '').trim(),
+    note: String(d.note || '').trim(), bought: m.bought, photoIds: ids, createdAt: m.createdAt || new Date().toISOString()
+  }, new Set(ids));
+  const i = shopList.findIndex((x) => x.id === item.id);
+  if (i >= 0) shopList[i] = item; else shopList.push(item);
+  ui.modal = null; ui.shopTab = 'items';
+  save(); render(); toast('已加進清單');
+}
+async function deleteItem() {
+  const m = ui.modal;
+  if (!m || !m.itemId) return;
+  const ok = await confirmSheet('刪掉這個商品和它的照片？', '刪除');
+  if (!ok) { ui.modal = m; render(); return; }
+  const it = shopList.find((x) => x.id === m.itemId);
+  if (it) for (const pid of it.photoIds || []) await dropPic(pid);
+  for (const pid of m.removed || []) await dropPic(pid);
+  shopList = shopList.filter((x) => x.id !== m.itemId);
+  releaseModalUrls(m);
+  ui.modal = null; save(); render();
+}
+function storeDatalist() {
+  const names = [...new Set(shopList.map((it) => it.store).concat(coupons.map((c) => c.store)).filter(Boolean))];
+  return '<datalist id="storelist">' + names.map((n) => '<option value="' + esc(n) + '"></option>').join('') + '</datalist>';
+}
+function slotHtml(label, slot, kind, key) {
+  const has = slot && !slot.removed && (slot.blob || slot.id) && slot.url;
+  let h = '<p class="field" style="margin-bottom:4px"><span>' + esc(label) + '</span></p>';
+  if (has) h += '<img class="slotimg" alt="" src="' + esc(slot.url) + '">';
+  h += '<div class="tools"><label class="btn">' + (has ? '換一張' : '選照片／拍照') + '<input type="file" accept="image/*" hidden data-file="' + kind + '"></label>';
+  if (has) h += '<button type="button" class="btn" data-act="slot-rm" data-key="' + key + '">拿掉</button>';
+  return h + '</div>';
+}
+function renderShop() {
+  const sub = ui.shopTab === 'items' ? 'items' : 'coupons';
+  const nc = coupons.filter((c) => !c.used).length;
+  const ni = shopList.filter((it) => !it.bought).length;
+  let html = pageHead('SAVED', '優惠・購物', 'cheer');
+  html += '<div class="chips" style="margin-top:6px"><button type="button" class="chip' + (sub === 'coupons' ? ' on' : '') + '" data-act="shop-sub" data-sub="coupons">優惠券 ' + nc + '</button><button type="button" class="chip' + (sub === 'items' ? ' on' : '') + '" data-act="shop-sub" data-sub="items">須購買商品 ' + ni + '</button></div>';
+  html += sub === 'coupons' ? renderCoupons() : renderItems();
+  return html;
 }
 
 function dayToText(day, includeNotes) {
@@ -1316,12 +1971,13 @@ function dayToText(day, includeNotes) {
     if (place) lines.push('  ' + place);
     for (const link of a.links || []) lines.push('  ' + link.label + ' ' + link.href);
   }
-  if (includeNotes && day.memo) lines.push('備忘：' + day.memo);
+  if (includeNotes && day.memo) lines.push('備註：' + day.memo);
   return lines.join('\n');
 }
 function sharePayload(ids, includeNotes) {
   const days = ids.map((id) => dayById(id)).filter(Boolean).map((d) => {
     const copy = clone(d);
+    delete copy.memoImages;
     if (includeNotes) copy.memo = d.memo || '';
     else delete copy.memo;
     return copy;
@@ -1393,14 +2049,13 @@ function exportCsv() {
   download(safeName(doc.trip.title) + '-expenses.csv', new Blob([csv], { type: 'text/csv;charset=utf-8' }));
 }
 async function exportBackup() {
-  const ok = await confirmSheet('這個檔包含行程、我的備忘、旅費和收據縮圖。只留給自己，不要傳到群組。畫面鎖密碼不會放進去。', '仍然匯出');
+  const ok = await confirmSheet('這個檔包含行程、我的備註（含圖片）、吉祥物圖片、優惠券、購物清單、旅費和收據縮圖。只留給自己，不要傳到群組。畫面鎖密碼不會放進去。', '仍然匯出');
   if (!ok) return;
   const photos = {};
-  for (const e of expenses) {
-    if (!e.photoId) continue;
+  for (const pid of allPhotoIds()) {
     try {
-      const blob = await idbGet(e.photoId);
-      if (blob) photos[e.photoId] = await blobToDataUrl(blob);
+      const blob = await idbGet(pid);
+      if (blob) photos[pid] = await blobToDataUrl(blob);
     } catch (err) {}
   }
   const payload = {
@@ -1408,8 +2063,8 @@ async function exportBackup() {
     version: 1,
     savedAt: new Date().toISOString(),
     state: {
-      doc, pristine, expenses,
-      settings: { rateOverride: settings.rateOverride, dailyBudget: settings.dailyBudget },
+      doc, pristine, expenses, notePics, coupons, shopList,
+      settings: { rateOverride: settings.rateOverride, dailyBudget: settings.dailyBudget, mascotId: settings.mascotId || null },
       weatherCache, rateCache
     },
     photos
@@ -1498,6 +2153,8 @@ async function deleteActivity() {
   if (!ok) { ui.modal = modal; render(); return; }
   const day = dayById(modal.dayId);
   if (day) day.activities = day.activities.filter((a) => a.id !== modal.activityId);
+  for (const pid of notePics['a:' + modal.activityId] || []) await dropPic(pid);
+  delete notePics['a:' + modal.activityId];
   ui.modal = null;
   save();
   render();
@@ -1630,7 +2287,7 @@ function submitPin() {
 }
 async function restoreDefault() {
   if (!pristine) { toast('沒有可還原的匯入版本'); return; }
-  const ok = await confirmSheet('活動、集合資訊和訂位狀態會回到剛匯入的內容。備忘和旅費留著。', '還原行程');
+  const ok = await confirmSheet('活動、集合資訊和訂位狀態會回到剛匯入的內容。備註和旅費留著。', '還原行程');
   if (!ok) return;
   const memos = {};
   for (const d of doc.days) memos[d.id] = d.memo || '';
@@ -1640,13 +2297,13 @@ async function restoreDefault() {
   save(); render(); toast('行程已回到匯入時的內容');
 }
 async function clearAll() {
-  const ok = await confirmSheet('會刪掉這台手機上的行程、備忘、旅費、收據、匯率設定和畫面鎖。刪了就回不來，除非你另外存了備份。', '永久刪除');
+  const ok = await confirmSheet('會刪掉這台手機上的行程、備註與圖片、吉祥物圖片、優惠券、購物清單、旅費、收據、匯率設定和畫面鎖。刪了就回不來，除非你另外存了備份。', '永久刪除');
   if (!ok) return;
   try { await idbClear(); } catch (e) {}
   try { localStorage.removeItem(KEY); } catch (e) {}
   photoUrls.forEach((u) => URL.revokeObjectURL(u));
   photoUrls.clear();
-  doc = null; pristine = null; expenses = [];
+  doc = null; pristine = null; expenses = []; notePics = {}; coupons = []; shopList = [];
   settings = defaultSettings();
   weatherCache = null; rateCache = null;
   live = { locations: {}, loading: false, failed: 0, rateError: false };
@@ -1662,12 +2319,12 @@ function field(label, inner) {
   return '<label class="field"><span>' + esc(label) + '</span>' + inner + '</label>';
 }
 function renderWelcome() {
-  return '<div class="hero"><div class="catline">' + catSvg(96) + '<div><p class="eyebrow">HANDBOOK</p><h1><span class="mark">旅手帳</span></h1><p>空白的。</p></div></div><div class="card taped"><p>行程、機票、飯店都不會寫在這個網頁裡。</p><p class="note">匯入你自己的旅程檔之後，資料只留在這台手機，不會上傳。</p><label class="btn primary block" style="margin-top:12px">匯入我的旅程檔<input type="file" accept="application/json,.json" hidden data-file="import"></label><p class="hint">沒有帳號，也沒有統計。天氣、匯率、收據辨識才會連線。</p></div></div>';
+  return '<div class="hero"><div class="catline">' + bear('wave', 104) + '<div><p class="eyebrow">HANDBOOK</p><h1><span class="mark">旅手帳</span></h1><p>空白的。</p></div></div><div class="card taped"><p>行程、機票、飯店都不會寫在這個網頁裡。</p><p class="note">匯入你自己的旅程檔之後，資料只留在這台手機，不會上傳。</p><label class="btn primary block" style="margin-top:12px">匯入我的旅程檔<input type="file" accept="application/json,.json" hidden data-file="import"></label><p class="hint">沒有帳號，也沒有統計。天氣、匯率、收據辨識才會連線。</p></div></div>';
 }
 function renderLock() {
   const wait = Math.max(0, Math.ceil(((settings.pinWaitUntil || 0) - Date.now()) / 1000));
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '刪', '0', '開'];
-  return '<div class="hero"><div class="catline">' + catSvg(84) + '<div><p class="eyebrow">LOCKED</p><h1><span class="mark">上鎖了</span></h1><p>奶油不給看。</p></div></div><div class="card"><p>輸入 4 到 6 位數字。</p><div class="pinshow">' + esc(ui.pinEntry || ' ') + '</div>' + (wait ? '<p class="warn">請等 ' + wait + ' 秒</p>' : '') + '<div class="padgrid">' + keys.map((k) => {
+  return '<div class="hero"><div class="catline">' + bear('sleep', 96) + '<div><p class="eyebrow">LOCKED</p><h1><span class="mark">上鎖了</span></h1><p>小熊在睡覺，行程不給看。</p></div></div><div class="card"><p>輸入 4 到 6 位數字。</p><div class="pinshow">' + esc(ui.pinEntry || ' ') + '</div>' + (wait ? '<p class="warn">請等 ' + wait + ' 秒</p>' : '') + '<div class="padgrid">' + keys.map((k) => {
     const key = k === '刪' ? 'back' : (k === '開' ? 'ok' : k);
     const cls = k === '開' ? 'padkey ok' : 'padkey';
     return '<button type="button" class="' + cls + '" data-act="pin-key" data-key="' + key + '">' + k + '</button>';
@@ -1677,7 +2334,7 @@ function renderHeader() {
   const name = doc.trip.handbookTitle || doc.trip.title || '旅手帳';
   const pill = doc.trip.placeLabel ? '<div class="pill">' + esc(doc.trip.placeLabel) + '</div>' : '';
   const plus = ui.tab === 'settings' ? '' : '<button type="button" class="iconbtn" data-act="header-add" aria-label="' + (ui.tab === 'outfit' ? '更新天氣' : '新增') + '">＋</button>';
-  return '<header class="top">' + catSvg(40) + '<div class="brandwrap"><div class="brand">' + esc(name) + '<small>只存在這台手機</small></div></div>' + pill + plus + '</header>';
+  return '<header class="top">' + bear('face', 40) + '<div class="brandwrap"><div class="brand">' + esc(name) + '<small>只存在這台手機</small></div></div>' + pill + plus + '</header>';
 }
 function renderNav() {
   return '<nav class="tabbar">' + TABS.map((t) => '<button type="button" data-act="tab" data-tab="' + t.id + '"' + (ui.tab === t.id ? ' class="on" aria-current="page"' : '') + '><span class="ico">' + icon(t.icon) + '</span>' + t.label + '</button>').join('') + '</nav>';
@@ -1693,7 +2350,7 @@ function renderOverview() {
   const focus = focusDay();
   const party = (doc.trip.traveler ? esc(doc.trip.traveler) + ' · ' : '') + esc(doc.trip.partySize || 1) + ' 人';
   const nights = doc.trip.nights != null ? ' · ' + esc(doc.trip.nights) + ' 晚' : '';
-  let html = '<p class="eyebrow">OVERVIEW</p><h1><span class="mark">旅程總覽</span></h1>';
+  let html = pageHead('OVERVIEW', '旅程總覽', 'wave');
   html += '<section class="card taped alt"><div class="row"><div class="grow"><p class="eyebrow">MY TRIP · ' + doc.days.length + ' 天' + nights + '</p><h2>' + esc(doc.trip.title) + '</h2><p class="sub">' + esc(doc.trip.subtitle || '') + '</p></div><div class="count"><b>' + esc(big) + '</b><span>' + esc(c.label) + '</span></div></div><p class="meta">' + formatShort(doc.trip.startDate) + ' → ' + formatShort(doc.trip.endDate) + '</p><p class="meta">' + party + '</p></section>';
   if (focus && focus.day) {
     const preview = focus.day.activities.slice(0, 3).map((a) => '<p class="note"><b>' + esc(a.time || '—') + '</b> ' + esc(a.title) + '</p>').join('');
@@ -1760,12 +2417,12 @@ function renderNowCard() {
 }
 function renderDays() {
   if (ui.openDay && !dayById(ui.openDay)) ui.openDay = pickOpenDay();
-  let html = '<p class="eyebrow">ITINERARY</p><h1><span class="mark">每日行程</span></h1>';
+  let html = pageHead('ITINERARY', '每日行程', 'wave');
   html += '<div class="tools"><button type="button" class="btn" data-act="select-mode">' + (ui.selectMode ? '取消挑選' : '挑選幾天分享') + '</button></div>';
   html += renderTips();
   html += '<div class="chips" style="margin-top:10px">';
   doc.days.forEach((d, i) => {
-    html += '<button type="button" class="chip' + (ui.openDay === d.id ? ' on' : '') + '" data-act="jump-day" data-id="' + esc(d.id) + '">' + String(i + 1).padStart(2, '0') + ' ' + esc(formatMD(d.date)) + '</button>';
+    html += '<button type="button" class="chip' + (ui.openDay === d.id ? ' on' : '') + '" data-act="jump-day" data-id="' + esc(d.id) + '">' + esc(dayTabLabel(d)) + '</button>';
   });
   html += '</div>';
   doc.days.forEach((day, index) => {
@@ -1787,14 +2444,16 @@ function renderDays() {
         html += field('集合地點', '<input data-meet="place" data-day="' + esc(day.id) + '" data-focus="mp-' + esc(day.id) + '" value="' + esc(day.meetingPlace) + '" placeholder="' + esc(day.meetingHint || '地址或地標') + '">');
         if (day.meetingHint && !day.meetingPlace) html += '<p class="hint">' + esc(day.meetingHint) + '</p>';
       }
-      html += '<label class="field"><span>我的備忘 <em class="memo-state" data-memo-state="' + esc(day.id) + '"></em></span><textarea data-memo="' + esc(day.id) + '" data-focus="memo-' + esc(day.id) + '" placeholder="訂位編號、只想自己看的備註。分享這天時，預設不會附上。">' + esc(day.memo || '') + '</textarea></label>';
-      if (!day.activities.length) html += '<p class="note">這天還沒有活動。</p>';
+      html += '<label class="field"><span>我的備註 <em class="memo-state" data-memo-state="' + esc(day.id) + '"></em></span><textarea data-memo="' + esc(day.id) + '" data-focus="memo-' + esc(day.id) + '" placeholder="訂位編號、只想自己看的備註。分享這天時，預設不會附上。">' + esc(day.memo || '') + '</textarea></label>';
+      html += '<div class="memo-pics">' + picAddBtn('d:' + day.id) + picStrip('d:' + day.id, true) + '<p class="hint">圖片只存在這台手機，分享這天時不會附上。</p></div>';
+      if (!day.activities.length) html += '<div class="empty">' + bear('sleep', 72) + '<p class="note">這天還沒有活動。</p></div>';
       for (let i = 0; i < day.activities.length; i += 1) {
         const a = day.activities[i];
         const cat = catById(a.category);
         const href = mapsSearchUrl(a.place, a.address);
         html += '<div class="act"><div class="bubble" style="background:' + cat.color + '">' + icon(cat.icon) + '</div><div><p class="time">' + esc(a.time || '—') + ' · ' + esc(cat.label) + '</p><h3>' + esc(a.title || '未命名') + '</h3>';
         if (a.note) html += '<p class="note">' + esc(a.note) + '</p>';
+        html += picStrip('a:' + a.id, true);
         if (a.place || a.address) html += '<p class="addr">' + esc([a.place, a.address].filter(Boolean).join(' ')) + '</p>';
         if (a.warn) html += '<div class="warn">' + esc(a.warn) + '</div>';
         html += '<div class="tools">';
@@ -1802,6 +2461,7 @@ function renderDays() {
         for (const link of a.links || []) html += linkBtn(link.href, link.label || '連結');
         html += '<button type="button" class="btn" data-act="move" data-dir="-1" data-day="' + esc(day.id) + '" data-id="' + esc(a.id) + '"' + (i === 0 ? ' disabled' : '') + '>上移</button>';
         html += '<button type="button" class="btn" data-act="move" data-dir="1" data-day="' + esc(day.id) + '" data-id="' + esc(a.id) + '"' + (i === day.activities.length - 1 ? ' disabled' : '') + '>下移</button>';
+        html += picAddBtn('a:' + a.id, '＋ 圖片');
         html += '<button type="button" class="btn" data-act="edit-act" data-day="' + esc(day.id) + '" data-id="' + esc(a.id) + '">編輯</button>';
         html += '</div></div></div>';
       }
@@ -1818,7 +2478,7 @@ function renderDays() {
     html += '</article>';
   });
   if (ui.selectMode) {
-    html += '<div class="sharebar"><label class="checkline"><input type="checkbox" data-change="share-notes"' + (ui.includeNotes ? ' checked' : '') + '>附上我的備忘</label><button type="button" class="btn" data-act="select-all">全選</button><button type="button" class="btn primary" data-act="share-text">分享文字</button><button type="button" class="btn" data-act="share-json">下載 JSON</button></div>';
+    html += '<div class="sharebar"><label class="checkline"><input type="checkbox" data-change="share-notes"' + (ui.includeNotes ? ' checked' : '') + '>附上我的備註</label><button type="button" class="btn" data-act="select-all">全選</button><button type="button" class="btn primary" data-act="share-text">分享文字</button><button type="button" class="btn" data-act="share-json">下載 JSON</button></div>';
   }
   return html;
 }
@@ -1865,7 +2525,7 @@ function renderDonut(byCat, total) {
 function renderMoney() {
   const totals = expenseTotals();
   const rate = currentRate();
-  let html = '<p class="eyebrow">EXPENSES</p><h1><span class="mark">旅費記帳</span></h1>';
+  let html = pageHead('EXPENSES', '旅費記帳', 'cheer');
   html += '<div class="split"><button type="button" class="btn" data-act="export-csv">匯出 CSV</button><button type="button" class="btn primary" data-act="add-expense">新增支出</button></div>';
   html += '<label class="btn block" style="margin-top:8px">拍照記帳<input type="file" accept="image/*" capture="environment" hidden data-file="receipt"></label>';
   html += '<section class="card"><h2>錢花在哪裡</h2>' + renderDonut(totals.byCat, totals.jpy) + '<p class="hint">' + esc(rateLabel(rate)) + '</p>';
@@ -1878,7 +2538,7 @@ function renderMoney() {
     html += '<section class="card"><p class="eyebrow">今天</p><p><b>' + fmtJPY(spent) + '</b> / 預算 ' + fmtJPY(settings.dailyBudget) + '</p><div class="bar" style="margin-top:8px"><span style="width:' + pct + '%"></span></div>' + (spent > settings.dailyBudget ? '<p class="note">今天超過預算了。</p>' : '') + '</section>';
   }
   if (!expenses.length) {
-    html += '<section class="card"><p>還沒有支出。可以手動記，或拍收據。</p><p class="hint">辨識出來的金額一定要再看一眼。</p></section>';
+    html += '<section class="card empty">' + bear('sleep', 84) + '<div><p>還沒有支出。可以手動記，或拍收據。</p><p class="hint">辨識出來的金額一定要再看一眼。</p></div></section>';
     return html;
   }
   const dates = [...new Set(expenses.map((e) => e.date))].sort();
@@ -1908,7 +2568,7 @@ function rateLabel(rate) {
 function renderOutfit() {
   let html = '<p class="eyebrow">OUTFIT</p><h1><span class="mark">天氣穿搭</span></h1>';
   const cold = doc.days.some((d) => { const w = resolveDayWeather(d); return w && w.tmin != null && w.tmin <= 5; });
-  html += '<div class="catline">' + catSvg(56) + '<p>' + (cold ? '毛帽。' : '這頁給天氣。') + '</p></div>';
+  html += '<div class="catline">' + bear('cheer', 64) + '<p>' + (cold ? '小熊說：戴毛帽！' : '這頁給天氣。') + '</p></div>';
   html += '<button type="button" class="btn" data-act="refresh-weather">更新天氣</button>';
   if (live.loading) html += '<p class="hint">正在看天氣…</p>';
   if (!doc.weather || !doc.weather.locations || !Object.keys(doc.weather.locations).length) {
@@ -1935,7 +2595,7 @@ function renderOutfit() {
 }
 function renderSettings() {
   const rate = currentRate();
-  let html = '<p class="eyebrow">SETTINGS</p><h1><span class="mark">設定</span></h1>';
+  let html = pageHead('SETTINGS', '設定', 'sleep');
   html += '<section class="card"><h2>匯率</h2><p>' + esc(rateLabel(rate)) + '</p>';
   html += field('1 日圓兌換新臺幣（留空就用線上匯率）', '<input data-setting="rateOverride" inputmode="decimal" value="' + esc(settings.rateOverride != null ? String(settings.rateOverride) : '') + '" placeholder="例如 0.21">');
   html += '<div class="tools"><button type="button" class="btn" data-act="clear-rate">清除手動匯率</button><button type="button" class="btn" data-act="refresh-rate">更新匯率</button></div></section>';
@@ -1949,9 +2609,12 @@ function renderSettings() {
     html += '<button type="button" class="btn" data-act="pin-open" data-mode="remove">關閉畫面鎖</button>';
   }
   html += '</div></section>';
-  html += '<section class="card"><h2>備份</h2><div class="warn">完整備份包含行程、我的備忘、旅費和收據縮圖。只留給自己。</div><div class="stack"><button type="button" class="btn primary" data-act="export-backup">匯出完整備份</button><label class="btn">匯入備份或旅程檔<input type="file" accept="application/json,.json" hidden data-file="import"></label><button type="button" class="btn" data-act="export-csv">匯出旅費 CSV</button></div></section>';
-  html += '<section class="card"><h2>行程</h2><div class="stack"><button type="button" class="btn" data-act="restore">還原預設行程</button></div><p class="hint">回到這次匯入檔的活動、集合資訊和訂位狀態。備忘和旅費留著。</p></section>';
-  html += '<section class="card"><h2>這台手機</h2><p class="note">會連線的只有三件事：天氣（只送經緯度和預報參數）、日圓匯率，以及你按下收據辨識時才載入的辨識程式。沒有帳號，沒有統計。</p><p class="note">不加 service worker。頁面要先開過一次；行程存在這台手機。清除瀏覽器資料會一併刪掉。</p><button type="button" class="btn danger block" data-act="clear-all">清除本機所有資料</button></section>';
+  html += '<section class="card"><h2>吉祥物圖片</h2><div class="row" style="align-items:center">' + bear('face', 72) + '<div class="grow"><p class="note">預設是手帳裡的小熊。也可以換成你手機裡的圖，只存在這台手機，不會上傳，也不會進「分享這天」。</p></div></div><div class="stack" style="margin-top:10px"><label class="btn primary block">換成我的圖<input type="file" accept="image/*" hidden data-file="mascot"></label>';
+  if (settings.mascotId) html += '<button type="button" class="btn block" data-act="mascot-reset">恢復預設小熊</button>';
+  html += '</div></section>';
+  html += '<section class="card"><h2>備份</h2><div class="warn">完整備份包含行程、我的備註（含圖片）、吉祥物圖片、優惠券、購物清單、旅費和收據縮圖。只留給自己。</div><div class="stack"><button type="button" class="btn primary" data-act="export-backup">匯出完整備份</button><label class="btn">匯入備份或旅程檔<input type="file" accept="application/json,.json" hidden data-file="import"></label><button type="button" class="btn" data-act="export-csv">匯出旅費 CSV</button></div></section>';
+  html += '<section class="card"><h2>行程</h2><div class="stack"><button type="button" class="btn" data-act="restore">還原預設行程</button></div><p class="hint">回到這次匯入檔的活動、集合資訊和訂位狀態。備註和旅費留著。</p></section>';
+  html += '<section class="card"><h2>這台手機</h2><p class="note">吉祥物圖片、備註圖片、優惠券、購物清單的照片都壓縮後只存在這台手機，不會上傳。會連線的只有三件事：天氣（只送經緯度和預報參數）、日圓匯率，以及你按下收據辨識時才載入的辨識程式。沒有帳號，沒有統計。</p><p class="note">不加 service worker。頁面要先開過一次；行程存在這台手機。清除瀏覽器資料會一併刪掉。</p><button type="button" class="btn danger block" data-act="clear-all">清除本機所有資料</button></section>';
   return html;
 }
 function renderModal() {
@@ -1968,7 +2631,15 @@ function renderModal() {
   }
   if (m.type === 'share') {
     const text = shareTextOf(m.dayIds, m.includeNotes);
-    return shell('<div class="grab"></div><h2>分享這幾天</h2><p class="hint">預設不含備忘，也不含旅費與收據。勾了也只多備忘。</p><label class="checkline"><input type="checkbox" data-change="share-notes"' + (m.includeNotes ? ' checked' : '') + '>附上我的備忘</label><pre class="preview">' + esc(text) + '</pre><div class="stack"><button type="button" class="btn primary" data-act="share-text">分享文字</button><button type="button" class="btn" data-act="share-json">下載 JSON</button><button type="button" class="btn" data-act="close-modal">關閉</button></div>', true);
+    return shell('<div class="grab"></div><h2>分享這幾天</h2><p class="hint">預設不含備註，也不含旅費、收據、吉祥物圖片、優惠券、購物清單。勾了也只多備註文字，圖片永遠不會附上。</p><label class="checkline"><input type="checkbox" data-change="share-notes"' + (m.includeNotes ? ' checked' : '') + '>附上我的備註</label><pre class="preview">' + esc(text) + '</pre><div class="stack"><button type="button" class="btn primary" data-act="share-text">分享文字</button><button type="button" class="btn" data-act="share-json">下載 JSON</button><button type="button" class="btn" data-act="close-modal">關閉</button></div>', true);
+  }
+  if (m.type === 'mascot') {
+    let body = '<div class="grab"></div><h2>調整吉祥物圖片</h2>';
+    body += '<p class="hint">拖曳移動，拉桿放大。會裁成圓形，只存在這台手機，不會上傳。</p>';
+    body += '<div class="mcrop"><div class="mcrop-stage"><img alt="" src="' + esc(m.srcUrl) + '" style="' + mascotPreviewStyle(m) + '"></div>';
+    body += '<label class="field" style="width:100%"><span>縮放</span><input type="range" min="1" max="3" step="0.01" data-mascot="zoom" data-focus="mascot-zoom" value="' + esc(String(m.zoom || 1)) + '"></label></div>';
+    body += '<div class="stack"><button type="button" class="btn primary block" data-act="mascot-save">用這張</button><button type="button" class="btn" data-act="close-modal">取消</button></div>';
+    return shell(body, true);
   }
   if (m.type === 'pinset') {
     const d = m.draft;
@@ -1983,7 +2654,7 @@ function renderModal() {
   }
   if (m.type === 'activity') {
     const d = m.draft;
-    const options = doc.days.map((day, i) => '<option value="' + esc(day.id) + '"' + (d.dayId === day.id ? ' selected' : '') + '>' + String(i + 1).padStart(2, '0') + ' ' + esc(formatShort(day.date)) + '</option>').join('');
+    const options = doc.days.map((day, i) => '<option value="' + esc(day.id) + '"' + (d.dayId === day.id ? ' selected' : '') + '>' + esc(dayTabLabel(day)) + ' ' + esc(day.title || '') + '</option>').join('');
     let body = '<div class="grab"></div><h2>' + (m.activityId ? '編輯活動' : '新增活動') + '</h2><form data-form="activity">';
     body += field('哪一天', '<select data-bind="dayId">' + options + '</select>');
     body += field('時間', '<input data-bind="time" data-focus="act-time" value="' + esc(d.time) + '" placeholder="14:30">');
@@ -1999,6 +2670,48 @@ function renderModal() {
     body += field('連結網址', '<input data-bind="linkHref" data-focus="act-lh" value="' + esc(d.linkHref) + '" placeholder="https://">');
     body += '<div class="stack"><button class="btn primary block" type="submit">儲存</button>';
     if (m.activityId) body += '<button type="button" class="btn danger" data-act="delete-activity">刪除這項</button>';
+    body += '<button type="button" class="btn" data-act="close-modal">取消</button></div></form>';
+    return shell(body, true);
+  }
+  if (m.type === 'viewer') {
+    const ids = picsFor(m.ctx);
+    if (!ids.length) return '';
+    const i = Math.min(Math.max(0, m.i || 0), ids.length - 1);
+    let bar = '';
+    if (ids.length > 1) bar += '<p class="vcount">' + (i + 1) + ' / ' + ids.length + '</p><button type="button" class="btn" data-act="viewer-step" data-d="-1">上一張</button><button type="button" class="btn" data-act="viewer-step" data-d="1">下一張</button>';
+    if (canDeletePic(m.ctx)) bar += '<button type="button" class="btn danger" data-act="viewer-del">刪除這張</button>';
+    bar += '<button type="button" class="btn primary" data-act="close-modal">關閉</button>';
+    return '<div class="viewer' + (m.bright ? ' bright' : '') + '" role="dialog"><div class="vstage" data-act="close-modal">' + picImg(ids[i], 'vimg') + '</div><div class="vbar">' + bar + '</div></div>';
+  }
+  if (m.type === 'coupon') {
+    const d = m.draft;
+    let body = '<div class="grab"></div><h2>' + (m.couponId ? '編輯優惠券' : '新增優惠券') + '</h2><form data-form="coupon">';
+    body += field('標題', '<input data-bind="title" data-focus="cp-title" value="' + esc(d.title) + '" placeholder="例如 藥妝店 5% 折扣">');
+    body += field('店家', '<input list="storelist" data-bind="store" data-focus="cp-store" value="' + esc(d.store) + '" placeholder="例如 唐吉訶德">') + storeDatalist();
+    body += field('折扣內容', '<textarea data-bind="discount" data-focus="cp-disc" style="min-height:64px">' + esc(d.discount) + '</textarea>');
+    body += field('到期日', '<input type="date" data-bind="expiry" value="' + esc(d.expiry) + '">');
+    body += slotHtml('優惠券圖片（截圖或拍照）', m.slots.img, 'coupon-img', 'img');
+    body += slotHtml('條碼／QR 圖片（選填）', m.slots.code, 'coupon-code', 'code');
+    body += '<label class="checkline" style="margin-top:8px"><input type="checkbox" data-bind="used"' + (d.used ? ' checked' : '') + '>已使用</label>';
+    body += '<div class="stack"><button class="btn primary block" type="submit">存起來</button>';
+    if (m.couponId) body += '<button type="button" class="btn danger" data-act="delete-coupon">刪除這張</button>';
+    body += '<button type="button" class="btn" data-act="close-modal">取消</button></div></form>';
+    return shell(body, true);
+  }
+  if (m.type === 'item') {
+    const d = m.draft;
+    let body = '<div class="grab"></div><h2>' + (m.itemId ? '編輯商品' : '新增商品') + '</h2><form data-form="item">';
+    body += field('商品名稱', '<input data-bind="name" data-focus="it-name" value="' + esc(d.name) + '">');
+    body += '<div class="split">' + field('數量', '<input data-bind="qty" data-focus="it-qty" inputmode="numeric" value="' + esc(d.qty) + '">') + field('預估單價（日圓）', '<input data-bind="price" data-focus="it-price" inputmode="numeric" value="' + esc(d.price) + '" placeholder="選填">') + '</div>';
+    body += '<p class="field" style="margin-bottom:4px"><span>商品照片（可多張）</span></p>';
+    body += '<div class="pics">' + m.photos.map((p, i) => '<div class="pic"><span class="picbtn"><img class="picimg" alt="" src="' + esc(p.url || '') + '"></span><button type="button" class="picx" data-act="form-rm-photo" data-i="' + i + '" aria-label="拿掉照片">×</button></div>').join('') + '</div>';
+    body += '<div class="tools"><label class="btn">＋ 加照片（相簿／拍照）<input type="file" accept="image/*" multiple hidden data-file="item-photos"></label></div>';
+    body += field('在哪裡買（店名）', '<input list="storelist" data-bind="store" data-focus="it-store" value="' + esc(d.store) + '" placeholder="例如 唐吉訶德 熊本下通店">') + storeDatalist();
+    body += field('店家地址（選填）', '<input data-bind="addr" data-focus="it-addr" value="' + esc(d.addr) + '">');
+    body += field('Google Maps 連結（選填）', '<input data-bind="map" data-focus="it-map" value="' + esc(d.map) + '" placeholder="https://maps.app.goo.gl/…">');
+    body += field('備註', '<textarea data-bind="note" data-focus="it-note" style="min-height:64px">' + esc(d.note) + '</textarea>');
+    body += '<div class="stack"><button class="btn primary block" type="submit">存進清單</button>';
+    if (m.itemId) body += '<button type="button" class="btn danger" data-act="delete-item">刪除這項</button>';
     body += '<button type="button" class="btn" data-act="close-modal">取消</button></div></form>';
     return shell(body, true);
   }
@@ -2032,6 +2745,7 @@ function renderApp() {
   else if (tab.id === 'days') body = renderDays();
   else if (tab.id === 'money') body = renderMoney();
   else if (tab.id === 'outfit') body = renderOutfit();
+  else if (tab.id === 'shop') body = renderShop();
   else body = renderSettings();
   return '<div class="app">' + renderHeader() + '<main class="pad" id="main">' + body + '</main>' + renderNav() + '</div>';
 }
@@ -2040,6 +2754,8 @@ function closeModal(cancel) {
   const resolve = modal && modal.resolve;
   const isConfirm = modal && modal.type === 'confirm';
   if (modal && modal.ownPreview && modal.previewUrl) URL.revokeObjectURL(modal.previewUrl);
+  releaseModalUrls(modal);
+  if (modal && modal.type === 'viewer') releaseWake();
   ui.ocrToken = null;
   ui.modal = null;
   render();
@@ -2069,7 +2785,7 @@ function render() {
   } else if (gateOpen() && doc && prevTab && prevTab !== ui.tab) {
     window.scrollTo(0, 0);
   }
-  if (gateOpen() && doc) hydratePhotos();
+  hydratePhotos();
 }
 function syncChrome() {
   const name = (gateOpen() && doc && (doc.trip.handbookTitle || doc.trip.title)) || '旅手帳';
@@ -2091,17 +2807,35 @@ function makeIcon() {
   const c = document.createElement('canvas');
   c.width = 180; c.height = 180;
   const g = c.getContext('2d');
+  const oval = (x, y, rx, ry, fill) => { g.fillStyle = fill; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill(); };
+  const FUR = '#c99563', CREAM = '#f6ead6', INK = '#2c2118', SCARF = '#d9a441', SCARF2 = '#b78428';
   g.fillStyle = '#f3eee2';
   roundPath(g, 0, 0, 180, 180, 40); g.fill();
   g.strokeStyle = '#1c2744'; g.lineWidth = 8;
   roundPath(g, 12, 12, 156, 156, 32); g.stroke();
-  g.fillStyle = '#f3ddb8'; g.lineWidth = 6;
-  g.beginPath(); g.ellipse(90, 104, 46, 28, 0, 0, Math.PI * 2); g.fill(); g.stroke();
-  g.beginPath(); g.moveTo(52, 96); g.lineTo(44, 58); g.lineTo(74, 86); g.closePath(); g.fill(); g.stroke();
-  g.beginPath(); g.moveTo(128, 96); g.lineTo(136, 58); g.lineTo(106, 86); g.closePath(); g.fill(); g.stroke();
-  g.fillStyle = '#1c2744';
-  g.beginPath(); g.arc(74, 102, 4, 0, 7); g.arc(108, 102, 4, 0, 7); g.fill();
-  g.beginPath(); g.moveTo(84, 114); g.lineTo(98, 114); g.stroke();
+  oval(58, 46, 16, 19, FUR); oval(122, 46, 16, 19, FUR);
+  oval(58, 50, 8, 10, '#edc4a8'); oval(122, 50, 8, 10, '#edc4a8');
+  oval(90, 38, 10, 8, FUR);
+  oval(90, 96, 54, 50, FUR);
+  oval(70, 90, 12, 10, '#fffaf3'); oval(110, 90, 12, 10, '#fffaf3');
+  oval(70.5, 95, 5, 5.2, INK); oval(110.5, 95, 5, 5.2, INK);
+  oval(72.2, 93, 1.7, 1.7, '#fff'); oval(112.2, 93, 1.7, 1.7, '#fff');
+  g.fillStyle = FUR;
+  g.beginPath(); g.moveTo(58, 80); g.quadraticCurveTo(70, 74, 82, 84); g.lineTo(82, 90); g.quadraticCurveTo(70, 82, 58, 86); g.fill();
+  g.beginPath(); g.moveTo(98, 84); g.quadraticCurveTo(110, 74, 122, 80); g.lineTo(122, 86); g.quadraticCurveTo(110, 82, 98, 90); g.fill();
+  g.strokeStyle = INK; g.lineWidth = 2.4; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(58, 86); g.quadraticCurveTo(70, 80, 82, 87); g.stroke();
+  g.beginPath(); g.moveTo(98, 87); g.quadraticCurveTo(110, 80, 122, 86); g.stroke();
+  g.beginPath(); g.moveTo(56, 74); g.quadraticCurveTo(64, 70, 76, 74); g.stroke();
+  g.beginPath(); g.moveTo(104, 72); g.quadraticCurveTo(114, 74, 124, 76); g.stroke();
+  oval(90, 116, 22, 16, CREAM);
+  oval(90, 110, 7, 5, INK);
+  g.beginPath(); g.moveTo(80, 124); g.lineTo(100, 124); g.stroke();
+  g.fillStyle = SCARF;
+  g.beginPath(); g.moveTo(42, 142); g.quadraticCurveTo(90, 158, 138, 142); g.quadraticCurveTo(90, 166, 42, 142); g.fill();
+  g.beginPath(); g.moveTo(102, 150); g.quadraticCurveTo(128, 160, 132, 176); g.quadraticCurveTo(118, 166, 104, 156); g.fill();
+  g.fillStyle = SCARF2;
+  g.beginPath(); g.moveTo(108, 152); g.quadraticCurveTo(128, 164, 126, 176); g.quadraticCurveTo(116, 166, 104, 156); g.fill();
   return c.toDataURL('image/png');
 }
 function installIcon(name) {
@@ -2138,6 +2872,7 @@ function onClick(e) {
   if (act === 'header-add') {
     if (ui.tab === 'money') openExpenseForm();
     else if (ui.tab === 'outfit') refreshWeather(true);
+    else if (ui.tab === 'shop') { if (ui.shopTab === 'items') openItemForm(); else openCouponForm(); }
     else openActivityForm(ui.openDay || pickOpenDay());
     return;
   }
@@ -2176,6 +2911,25 @@ function onClick(e) {
   if (act === 'select-all') { ui.selected = doc.days.map((d) => d.id); render(); return; }
   if (act === 'share-text') { shareText(shareTextOf(currentShareIds(), currentIncludeNotes())); return; }
   if (act === 'share-json') { exportDaysJson(currentShareIds(), currentIncludeNotes()); return; }
+  if (act === 'shop-sub') { ui.shopTab = btn.dataset.sub === 'items' ? 'items' : 'coupons'; render(); return; }
+  if (act === 'shop-filter') { ui.shopStore = btn.dataset.store || ''; render(); return; }
+  if (act === 'add-coupon') { openCouponForm(); return; }
+  if (act === 'edit-coupon') { openCouponForm(btn.dataset.id); return; }
+  if (act === 'delete-coupon') { deleteCoupon(); return; }
+  if (act === 'add-item') { openItemForm(); return; }
+  if (act === 'edit-item') { openItemForm(btn.dataset.id); return; }
+  if (act === 'delete-item') { deleteItem(); return; }
+  if (act === 'slot-rm') { slotRemove(btn.dataset.key); return; }
+  if (act === 'form-rm-photo') { formRemovePhoto(Number(btn.dataset.i)); return; }
+  if (act === 'view-pic') { openViewer(btn.dataset.ctx, Number(btn.dataset.i) || 0); return; }
+  if (act === 'del-pic') { confirmDeletePic(btn.dataset.ctx, btn.dataset.id); return; }
+  if (act === 'viewer-step' && ui.modal && ui.modal.type === 'viewer') {
+    const n = picsFor(ui.modal.ctx).length;
+    ui.modal.i = (ui.modal.i + Number(btn.dataset.d) + n) % n;
+    render(); return;
+  }
+  if (act === 'viewer-del') { viewerDelete(); return; }
+  if (act === 'share-list') { const t = shoppingText(); if (!t) toast('沒有待買的商品'); else shareText(t); return; }
   if (act === 'add-expense') { openExpenseForm(); return; }
   if (act === 'edit-expense') { openExpenseForm(btn.dataset.id); return; }
   if (act === 'delete-expense') { deleteExpense(btn.dataset.id || (ui.modal && ui.modal.expenseId)); return; }
@@ -2188,6 +2942,8 @@ function onClick(e) {
     render(); return;
   }
   if (act === 'export-csv') { exportCsv(); return; }
+  if (act === 'mascot-save') { saveMascot(); return; }
+  if (act === 'mascot-reset') { resetMascot(); return; }
   if (act === 'export-backup') { exportBackup(); return; }
   if (act === 'restore') { restoreDefault(); return; }
   if (act === 'clear-all') { clearAll(); return; }
@@ -2209,7 +2965,12 @@ function onClick(e) {
 }
 function onInput(e) {
   const t = e.target;
-  if (t.dataset.bind && ui.modal && ui.modal.draft) ui.modal.draft[t.dataset.bind] = t.value;
+  if (t.dataset.bind && t.type !== 'checkbox' && ui.modal && ui.modal.draft) ui.modal.draft[t.dataset.bind] = t.value;
+  if (t.dataset.mascot === 'zoom' && ui.modal && ui.modal.type === 'mascot') {
+    ui.modal.zoom = Number(t.value) || 1;
+    clampMascotPan(ui.modal);
+    updateMascotCropPreview();
+  }
   if (t.dataset.memo && doc) {
     const day = dayById(t.dataset.memo);
     if (day) {
@@ -2240,10 +3001,17 @@ function onInput(e) {
 }
 function onChange(e) {
   const t = e.target;
-  if (t.dataset.bind && ui.modal && ui.modal.draft) ui.modal.draft[t.dataset.bind] = t.value;
+  if (t.dataset.bind && ui.modal && ui.modal.draft) ui.modal.draft[t.dataset.bind] = t.type === 'checkbox' ? t.checked : t.value;
   if (t.dataset.file) {
-    const file = t.files && t.files[0];
+    const files = Array.from(t.files || []);
+    const file = files[0];
+    const ctx = t.dataset.ctx || '';
     t.value = '';
+    if (t.dataset.file === 'note-pics') { addNotePics(ctx, files); return; }
+    if (t.dataset.file === 'item-photos') { addItemPhotos(files); return; }
+    if (t.dataset.file === 'coupon-img') { setSlot('img', file); return; }
+    if (t.dataset.file === 'coupon-code') { setSlot('code', file); return; }
+    if (t.dataset.file === 'mascot') { openMascotCrop(file); return; }
     if (t.dataset.file === 'import') handleFile(file);
     else if (t.dataset.file === 'receipt') startOcr(file);
     else if (t.dataset.file === 'attach') attachPhoto(file);
@@ -2255,6 +3023,17 @@ function onChange(e) {
     if (t.dataset.setting === 'dailyBudget') settings.dailyBudget = raw === '' ? null : (Number(raw) > 0 ? Math.round(Number(raw)) : settings.dailyBudget);
     save(); render(); return;
   }
+  if (t.dataset.change === 'coupon-used') {
+    const c = coupons.find((x) => x.id === t.dataset.id);
+    if (c) { c.used = t.checked; save(); render(); }
+    return;
+  }
+  if (t.dataset.change === 'item-bought') {
+    const it = shopList.find((x) => x.id === t.dataset.id);
+    if (it) { it.bought = t.checked; save(); render(); }
+    return;
+  }
+  if (t.dataset.change === 'shop-open-only') { ui.shopOpenOnly = t.checked; render(); return; }
   if (t.dataset.change === 'pick-day') {
     const id = t.dataset.id;
     const i = ui.selected.indexOf(id);
@@ -2273,8 +3052,29 @@ function onSubmit(e) {
   const kind = e.target.dataset.form;
   if (kind === 'activity') saveActivity();
   if (kind === 'expense') saveExpense();
+  if (kind === 'coupon') saveCoupon();
+  if (kind === 'item') saveItem();
   if (kind === 'pin') savePin();
 }
+
+let mascotDrag = null;
+function onMascotPointerDown(e) {
+  const stage = e.target.closest('.mcrop-stage');
+  if (!stage || !ui.modal || ui.modal.type !== 'mascot') return;
+  e.preventDefault();
+  mascotDrag = { x: e.clientX, y: e.clientY, panX: ui.modal.panX || 0, panY: ui.modal.panY || 0 };
+  try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+}
+function onMascotPointerMove(e) {
+  if (!mascotDrag || !ui.modal || ui.modal.type !== 'mascot') return;
+  const c = mascotCrop(ui.modal);
+  const sc = MCROP / c.crop;
+  ui.modal.panX = mascotDrag.panX - (e.clientX - mascotDrag.x) / sc;
+  ui.modal.panY = mascotDrag.panY - (e.clientY - mascotDrag.y) / sc;
+  clampMascotPan(ui.modal);
+  updateMascotCropPreview();
+}
+function onMascotPointerUp() { mascotDrag = null; }
 
 function init() {
   load();
@@ -2289,6 +3089,10 @@ app.addEventListener('click', onClick);
 app.addEventListener('input', onInput);
 app.addEventListener('change', onChange);
 app.addEventListener('submit', onSubmit);
+app.addEventListener('pointerdown', onMascotPointerDown);
+app.addEventListener('pointermove', onMascotPointerMove);
+app.addEventListener('pointerup', onMascotPointerUp);
+app.addEventListener('pointercancel', onMascotPointerUp);
 init();
 </script>
 </body>
