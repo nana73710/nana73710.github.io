@@ -326,6 +326,44 @@
   .item.done .iname { text-decoration: line-through; opacity: 0.6; }
   .item .pics { margin-top: 6px; }
   .item .picbtn { width: 56px; height: 56px; }
+  .tabbar button { font-size: 9px; letter-spacing: 0; padding: 3px 0; }
+  .tabbar .ico { width: 30px; height: 24px; }
+  .flow { display: flex; flex-direction: column; gap: 0; margin: 8px 0 4px; }
+  .fstep { position: relative; display: grid; grid-template-columns: 52px 1fr; gap: 10px; align-items: start; }
+  .fstep + .fstep { margin-top: 0; }
+  .fnum { width: 52px; display: flex; flex-direction: column; align-items: center; }
+  .fdot { width: 36px; height: 36px; border: 2px solid var(--ink); border-radius: 50%; background: var(--mustard); display: grid; place-items: center; font-weight: 800; font-size: 14px; }
+  .fline { width: 2px; flex: 1; min-height: 18px; background: var(--ink); margin: 4px 0; opacity: 0.35; }
+  .fstep:last-child .fline { display: none; }
+  .fbody { padding: 10px 12px 12px; background: var(--card); border: 2px solid var(--ink); border-radius: 16px; margin-bottom: 10px; }
+  .fbody h3 { font-size: 16px; margin-bottom: 4px; }
+  .kiosk { display: flex; gap: 10px; align-items: center; margin-top: 8px; }
+  .klight { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--ink); }
+  .klight.g { background: #7dca8a; }
+  .klight.r { background: #e07a7a; }
+  .store { padding-bottom: 4px; }
+  .store .meta { color: var(--muted); font-size: 13px; font-weight: 700; margin: 2px 0 6px; }
+  .store p { margin: 4px 0; font-size: 14px; }
+  .store .tools { margin-top: 8px; }
+  .rx { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: start; padding: 10px 0; border-top: 1px dashed #d9d0c0; }
+  .rx.warn { background: #fdecea; margin: 0 -8px; padding: 10px 8px; border-radius: 12px; border-top: 0; }
+  .totbar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .totbar .card { margin: 8px 0; padding: 10px; }
+  .ck { display: flex; align-items: flex-start; gap: 8px; padding: 8px 0; border-top: 1px dashed #d9d0c0; font-weight: 700; }
+  .ck input { width: 22px; height: 22px; margin-top: 2px; flex: 0 0 22px; }
+  .plat { margin: 8px 0; }
+
+  .prebar { height: 10px; border: 2px solid var(--ink); border-radius: 99px; background: #efe7d8; overflow: hidden; margin: 8px 0; }
+  .prebar > span { display: block; height: 100%; background: var(--mustard); }
+  .pregrp { margin-top: 8px; }
+  .pregrp > h3 { font-size: 16px; margin: 8px 0 0; }
+  .preitem .tools { margin-top: 0; padding-left: 30px; gap: 4px; }
+  .preacts .btn.quiet {
+    border-color: transparent; background: transparent;
+    min-height: 44px; min-width: 44px; padding: 10px 8px;
+    color: var(--muted); font-size: 13px; font-weight: 700;
+  }
+
   @media (max-width: 360px) {
     .donut-wrap { grid-template-columns: 1fr; justify-items: center; }
     .stats { grid-template-columns: repeat(2, 1fr); }
@@ -360,6 +398,7 @@ const TABS = [
   { id: 'money', label: '旅費記帳', icon: 'wallet', eye: 'EXPENSES', title: '旅費記帳' },
   { id: 'outfit', label: '天氣穿搭', icon: 'cloud', eye: 'OUTFIT', title: '天氣穿搭' },
   { id: 'shop', label: '優惠購物', icon: 'tag', eye: 'SAVED', title: '優惠・購物' },
+  { id: 'tax', label: '退稅', icon: 'yen', eye: 'TAX REFUND', title: '退稅' },
   { id: 'settings', label: '設定', icon: 'gear', eye: 'SETTINGS', title: '設定' }
 ];
 
@@ -377,6 +416,12 @@ let toastTimer = 0;
 let notePics = {};
 let coupons = [];
 let shopList = [];
+let taxReceipts = [];
+let taxChecks = {};
+let preTripChecks = {};
+let preTripCustom = [];
+let preTripHidden = [];
+let preTripEdits = {};
 let installedName = '';
 let iconUrl = '';
 let manifestUrl = '';
@@ -388,7 +433,7 @@ function defaultSettings() {
   return { rateOverride: null, dailyBudget: null, mascotId: null, pinHash: null, pinSalt: null, pinFails: 0, pinWaitUntil: 0 };
 }
 function freshUi() {
-  return { tab: 'overview', shopTab: 'coupons', shopStore: '', shopOpenOnly: false, openDay: null, selectMode: false, selected: [], includeNotes: false, modal: null, toast: '', pinEntry: '' };
+  return { tab: 'overview', shopTab: 'coupons', shopStore: '', shopOpenOnly: false, taxSub: 'flow', taxArea: '', preTripOpenOnly: false, openDay: null, selectMode: false, selected: [], includeNotes: false, modal: null, toast: '', pinEntry: '' };
 }
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
 function uid(prefix) { return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8); }
@@ -552,7 +597,8 @@ function icon(name) {
     bed: '<path d="M3 18V11h18v7"/><path d="M3 14h18M6 11V8h5v3"/>',
     fork: '<path d="M8 3v6a2 2 0 0 0 4 0V3M10 9v12M16 3c1.2 2 1.8 3.6 1.8 5.2S17 12 16 12v9"/>',
     tag: '<path d="M3.5 12.5V4.5h8l9 9-8 8z"/><circle cx="8" cy="9" r="1.3"/>',
-    bag: '<path d="M6 8h12l-1 12H7L6 8z"/><path d="M9 8V6.5A3 3 0 0 1 12 3.5 3 3 0 0 1 15 6.5V8"/>'
+    bag: '<path d="M6 8h12l-1 12H7L6 8z"/><path d="M9 8V6.5A3 3 0 0 1 12 3.5 3 3 0 0 1 15 6.5V8"/>',
+    yen: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 9h8M8 13h8M12 9v8"/>'
   };
   return '<svg ' + common + '>' + (paths[name] || '') + '</svg>';
 }
@@ -716,11 +762,17 @@ function load() {
     for (const [k, v] of Object.entries(data.notePics || {})) { if (Array.isArray(v) && v.length) notePics[String(k).slice(0, 90)] = v.map((x) => clip(x, 80)).slice(0, MAX_NOTE_PICS); }
     coupons = (Array.isArray(data.coupons) ? data.coupons : []).map((c) => normCoupon(c || {}, new Set([clip((c || {}).imageId, 80), clip((c || {}).codeId, 80)]))).slice(0, 200);
     shopList = (Array.isArray(data.shopList) ? data.shopList : []).map((it) => normItem(it || {}, new Set((Array.isArray((it || {}).photoIds) ? it.photoIds : []).map((x) => clip(x, 80))))).slice(0, 500);
+    taxReceipts = (Array.isArray(data.taxReceipts) ? data.taxReceipts : []).map((e) => normTaxReceipt(e || {}, null)).slice(0, 300);
+    taxChecks = (data.taxChecks && typeof data.taxChecks === 'object') ? data.taxChecks : {};
+    preTripChecks = (data.preTripChecks && typeof data.preTripChecks === 'object') ? data.preTripChecks : {};
+    preTripCustom = Array.isArray(data.preTripCustom) ? data.preTripCustom.slice(0, 80) : [];
+    preTripHidden = Array.isArray(data.preTripHidden) ? data.preTripHidden.map((x) => clip(x, 40)).slice(0, 200) : [];
+    preTripEdits = (data.preTripEdits && typeof data.preTripEdits === 'object') ? data.preTripEdits : {};
   } catch (e) { doc = null; }
 }
 function save() {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ settings, pristine, doc, expenses, notePics, coupons, shopList, weatherCache, rateCache }));
+    localStorage.setItem(KEY, JSON.stringify({ settings, pristine, doc, expenses, notePics, coupons, shopList, taxReceipts, taxChecks, preTripChecks, preTripCustom, preTripHidden, preTripEdits, weatherCache, rateCache }));
   } catch (e) { toast('這台手機的空間不夠，沒能存進去。'); }
 }
 
@@ -855,7 +907,9 @@ function normalizeTrip(data) {
     coupons: (Array.isArray(data.coupons) ? data.coupons : []).slice(0, 50).map((c, i) => normCoupon({ ...(c || {}), id: clip((c && c.id) || ('seedc' + i), 40), imageId: '', codeId: '' }, new Set())),
     shopping: (Array.isArray(data.shopping) ? data.shopping : []).slice(0, 100).map((it, i) => normItem({ ...(it || {}), id: clip((it && it.id) || ('seedi' + i), 40), photoIds: [], bought: !!(it && it.bought) }, new Set())),
     weather: { currentLocation: clip((data.weather && data.weather.currentLocation) || '', 40), locations },
-    days
+    days,
+    taxRefund: normalizeTaxRefund(data.taxRefund),
+    preTripChecklist: normalizePreTrip(data.preTripChecklist)
   };
 }
 function normEnd(end) {
@@ -997,6 +1051,12 @@ async function applyBackup(data) {
   }
   coupons = (Array.isArray(state.coupons) ? state.coupons : []).map((c) => normCoupon(c || {}, have)).slice(0, 200);
   shopList = (Array.isArray(state.shopList) ? state.shopList : []).map((it) => normItem(it || {}, have)).slice(0, 500);
+  taxReceipts = (Array.isArray(state.taxReceipts) ? state.taxReceipts : []).map((e) => normTaxReceipt(e || {}, have)).slice(0, 300);
+  taxChecks = (state.taxChecks && typeof state.taxChecks === 'object') ? state.taxChecks : {};
+  preTripChecks = (state.preTripChecks && typeof state.preTripChecks === 'object') ? state.preTripChecks : {};
+  preTripCustom = Array.isArray(state.preTripCustom) ? state.preTripCustom.slice(0, 80) : [];
+  preTripHidden = Array.isArray(state.preTripHidden) ? state.preTripHidden.map((x) => clip(x, 40)).slice(0, 200) : [];
+  preTripEdits = (state.preTripEdits && typeof state.preTripEdits === 'object') ? state.preTripEdits : {};
   doc = normalized;
   ui.openDay = pickOpenDay();
   ui.tab = 'overview';
@@ -1021,11 +1081,11 @@ async function handleFile(file) {
   if (kind === 'days') { toast('這是分享出來的幾天，不是完整旅程檔。'); return; }
   if (!kind) { toast('認不出這個檔案。需要旅程檔或完整備份。'); return; }
   if (doc && kind === 'trip') {
-    const ok = await confirmSheet('匯入新的旅程檔會取代現在的行程。旅費、收據、吉祥物圖片和畫面鎖會留著。同一天編號的備註會盡量保留。', '取代行程');
+    const ok = await confirmSheet('匯入新的旅程檔會取代現在的行程。旅費、退稅收據、出國前清單勾選與自訂項目、吉祥物圖片和畫面鎖會留著。同一天編號的備註會盡量保留。', '取代行程');
     if (!ok) return;
   }
   if (doc && kind === 'backup') {
-    const ok = await confirmSheet('匯入完整備份會取代行程、備註與圖片、吉祥物圖片、優惠券、購物清單、旅費和收據。畫面鎖維持這台手機現在的設定。', '匯入備份');
+    const ok = await confirmSheet('匯入完整備份會取代行程、備註與圖片、吉祥物圖片、優惠券、購物清單、旅費、退稅收據、出國前清單和出發清單勾選。畫面鎖維持這台手機現在的設定。', '匯入備份');
     if (!ok) return;
   }
   ui.modal = { type: 'busy', label: '正在放進這台手機…' };
@@ -1346,7 +1406,7 @@ async function startOcr(file) {
   }
 }
 async function attachPhoto(file) {
-  if (!ui.modal || ui.modal.type !== 'expense' || !file) return;
+  if (!ui.modal || (ui.modal.type !== 'expense' && ui.modal.type !== 'tax-receipt') || !file) return;
   try {
     const canvas = await fileToCanvas(file, 480);
     const blob = await canvasBlob(canvas, 0.72);
@@ -1496,6 +1556,7 @@ function allPhotoIds() {
   Object.values(notePics).forEach((a) => a.forEach((id) => s.add(id)));
   coupons.forEach((c) => { if (c.imageId) s.add(c.imageId); if (c.codeId) s.add(c.codeId); });
   shopList.forEach((it) => (it.photoIds || []).forEach((id) => s.add(id)));
+  taxReceipts.forEach((e) => { if (e.photoId) s.add(e.photoId); });
   if (settings.mascotId) s.add(settings.mascotId);
   return [...s];
 }
@@ -1581,6 +1642,7 @@ function picsFor(ctx) {
   const [kind, key] = splitCtx(ctx);
   if (kind === 'coupon') { const c = coupons.find((x) => x.id === key); return c ? [c.imageId, c.codeId].filter(Boolean) : []; }
   if (kind === 'item') { const it = shopList.find((x) => x.id === key); return it ? (it.photoIds || []).slice() : []; }
+  if (kind === 'tax') { const e = taxReceipts.find((x) => x.id === key); return e && e.photoId ? [e.photoId] : []; }
   return (notePics[ctx] || []).slice();
 }
 function canDeletePic(ctx) { const k = splitCtx(ctx)[0]; return k === 'd' || k === 'a' || k === 'item'; }
@@ -1954,6 +2016,421 @@ function renderShop() {
   return html;
 }
 
+const TAX_STATUSES = [
+  { id: 'bought', label: '已購買' },
+  { id: 'registered', label: '已登錄退款' },
+  { id: 'airport', label: '機場已確認' },
+  { id: 'refunded', label: '已入帳' }
+];
+const TAX_THRESHOLD = 5000;
+const GENERIC_TAX_CHECKS = [
+  { id: 'passport', text: '護照正本帶在身上（不要只帶影本）' },
+  { id: 'unused', text: '消耗品沒有在日本拆開用掉（用了的話，那張收據整張都不能退）' },
+  { id: 'register', text: '已依各店說明，在網站或櫃台登錄退款方式' },
+  { id: 'receipts', text: '收據都收好了' },
+  { id: 'hand', text: '免稅商品先放手提，不要先辦托運' },
+  { id: 'kiosk', text: '先到出境機場 CUSTOMS KIOSK 刷護照，再開行李報到' }
+];
+function taxRateOf(v) { return Number(v) === 8 ? 8 : 10; }
+function taxCalc(pretax, rate) {
+  const p = Math.max(0, Math.round(Number(pretax) || 0));
+  const r = taxRateOf(rate) / 100;
+  const tax = Math.round(p * r);
+  return { pretax: p, tax, inc: p + tax, rate: taxRateOf(rate) };
+}
+function taxFromInc(inc, rate) {
+  const r = taxRateOf(rate) / 100;
+  const i = Math.max(0, Math.round(Number(inc) || 0));
+  const p = Math.round(i / (1 + r));
+  return taxCalc(p, rate);
+}
+function normalizeTaxRefund(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const linkOf = (l) => {
+    const href = safeUrl(l && l.href);
+    return href ? { label: clip(l.label, 40) || '連結', href } : null;
+  };
+  const platforms = (Array.isArray(raw.platforms) ? raw.platforms : []).slice(0, 20).map((p, i) => ({
+    id: clip((p && p.id) || ('p' + i), 40),
+    name: clip(p && p.name, 80),
+    kind: p && p.kind === 'app' ? 'app' : (p && p.kind === 'counter' ? 'counter' : 'website'),
+    url: safeUrl(p && p.url),
+    install: clip(p && p.install, 240),
+    fee: clip(p && p.fee, 200),
+    notes: clip(p && p.notes, 400)
+  })).filter((p) => p.name);
+  const stores = (Array.isArray(raw.stores) ? raw.stores : []).slice(0, 40).map((s, i) => ({
+    id: clip((s && s.id) || ('ts' + i), 40),
+    name: clip(s && s.name, 80),
+    mall: clip(s && s.mall, 80),
+    area: clip(s && s.area, 40),
+    dayHint: clip(s && s.dayHint, 40),
+    taxFree: s && ['yes', 'ask', 'no'].includes(s.taxFree) ? s.taxFree : 'ask',
+    counter: clip(s && s.counter, 240),
+    combine: clip(s && s.combine, 360),
+    platformId: clip(s && s.platformId, 40),
+    platformNote: clip(s && s.platformNote, 280),
+    fee: clip(s && s.fee, 200),
+    thresholdNote: clip(s && s.thresholdNote, 360),
+    notes: clip(s && s.notes, 600),
+    map: safeUrl(s && s.map) || mapsSearchUrl(s && s.name, s && s.mall),
+    links: (Array.isArray(s && s.links) ? s.links : []).map(linkOf).filter(Boolean).slice(0, 5)
+  })).filter((s) => s.name);
+  const ap = raw.airport && typeof raw.airport === 'object' ? raw.airport : null;
+  const airport = ap ? {
+    name: clip(ap.name, 80),
+    kiosk: clip(ap.kiosk, 240),
+    hoursNote: clip(ap.hoursNote, 360),
+    flightHint: clip(ap.flightHint, 360),
+    travelHint: clip(ap.travelHint, 360),
+    notes: (Array.isArray(ap.notes) ? ap.notes : []).map((n) => clip(n, 280)).filter(Boolean).slice(0, 8),
+    kioskUrl: safeUrl(ap.kioskUrl)
+  } : null;
+  const checklist = (Array.isArray(raw.checklist) ? raw.checklist : []).slice(0, 24).map((c, i) => ({
+    id: clip((c && c.id) || ('k' + i), 40),
+    text: clip(c && c.text, 240)
+  })).filter((c) => c.text);
+  const out = {
+    title: clip(raw.title, 40),
+    updated: clip(raw.updated, 20),
+    intro: clip(raw.intro, 600),
+    airport, platforms, stores, checklist
+  };
+  if (!out.title && !stores.length && !airport && !platforms.length && !checklist.length && !out.intro) return null;
+  return out;
+}
+function taxInfo() { return (doc && doc.taxRefund) || null; }
+function taxPlatform(id) {
+  const info = taxInfo();
+  if (!info || !id) return null;
+  return (info.platforms || []).find((p) => p.id === id) || null;
+}
+function normTaxReceipt(e, have) {
+  const c = taxCalc(e && e.pretax, e && e.rate);
+  const st = TAX_STATUSES.some((s) => s.id === (e && e.status)) ? e.status : 'bought';
+  const photoId = clip(e && e.photoId, 80);
+  return {
+    id: clip((e && e.id) || uid('rx'), 40),
+    store: clip(e && e.store, 80),
+    date: /^\d{4}-\d{2}-\d{2}$/.test((e && e.date) || '') ? e.date : (doc ? defaultExpenseDate() : ''),
+    pretax: c.pretax,
+    rate: c.rate,
+    tax: c.tax,
+    platform: clip(e && e.platform, 80),
+    status: st,
+    note: clip(e && e.note, 300),
+    photoId: !have || have.has(photoId) ? photoId : '',
+    createdAt: clip(e && e.createdAt, 40)
+  };
+}
+function taxGroups(list) {
+  const map = new Map();
+  for (const e of list) {
+    const k = (e.store || '未填店家') + '|' + (e.date || '');
+    if (!map.has(k)) map.set(k, { store: e.store || '未填店家', date: e.date || '', items: [], pretax: 0 });
+    const g = map.get(k);
+    g.items.push(e);
+    g.pretax += e.pretax || 0;
+  }
+  return [...map.values()];
+}
+function taxTotals() {
+  let pretax = 0, tax = 0;
+  for (const e of taxReceipts) { pretax += e.pretax || 0; tax += e.tax || 0; }
+  const r = currentRate();
+  return { pretax, tax, twd: toTWD(tax, 'JPY', r), rate: r };
+}
+function taxChecklistItems() {
+  const info = taxInfo();
+  const list = (info && info.checklist && info.checklist.length) ? info.checklist : GENERIC_TAX_CHECKS;
+  return list;
+}
+function kindLabel(kind) {
+  if (kind === 'app') return '要下載 App';
+  if (kind === 'counter') return '到櫃台辦理，不用下載';
+  return '用網站就好，先加書籤';
+}
+function tfLabel(v) {
+  if (v === 'yes') return '可辦理退稅';
+  if (v === 'no') return '目前看不到免稅';
+  return '結帳時請確認';
+}
+
+function renderTaxFlow() {
+  const steps = [
+    ['店裡先付含稅全額', '2026/11/1 起，櫃台不會先扣稅。請帶護照正本。同一家店、同一天，未稅滿 ¥5,000 才能退。'],
+    ['向店家或指定業者登錄退款方式', '有的店是商場櫃台，有的是指定網站。要不要下載 App，看下方各平台說明。不要隨便掃來路不明的網址。'],
+    ['出境前在機場刷護照', '先到 CUSTOMS KIOSK 完成稅關確認，再去報到、托運。綠燈就完成；紅燈要拿出商品給海關看。'],
+    ['確認後由店家或業者退錢', '海關只負責確認帶出境，不會在機場把稅退給你（除非該店另有說明）。錢多半退到信用卡，也可能是電子支付。業者可能收手續費。']
+  ];
+  let html = '<div class="flow" aria-label="退稅流程">';
+  steps.forEach((s, i) => {
+    html += '<div class="fstep"><div class="fnum"><div class="fdot">' + (i + 1) + '</div><div class="fline"></div></div>';
+    html += '<div class="fbody"><h3>' + esc(s[0]) + '</h3><p class="note">' + esc(s[1]) + '</p>';
+    if (i === 2) html += '<div class="kiosk"><span class="klight g" aria-hidden="true"></span><span class="note">綠燈：完成，去報到</span></div><div class="kiosk"><span class="klight r" aria-hidden="true"></span><span class="note">紅燈：出示商品</span></div>';
+    html += '</div></div>';
+  });
+  html += '</div>';
+  html += '<section class="card"><h2>記得這幾件事</h2><ul class="note" style="margin:8px 0 0;padding-left:1.2em">';
+  html += '<li>退稅大約是含稅價的 10/110（約 9.09%）。8% 稅率的商品則是 8/108。</li>';
+  html += '<li>消耗品如果在日本拆開用掉，那張收據整張都不能退。</li>';
+  html += '<li>要在購買日起 90 天內出境，並完成稅關確認。</li>';
+  html += '<li>Visit Japan Web 可在部分店家使用。只有部分機場能用它在手機上做線上海關確認；這座機場能不能用，看下面的機場說明。</li>';
+  html += '</ul></section>';
+  const info = taxInfo();
+  if (info && info.intro) html += '<section class="card"><p class="note">' + esc(info.intro) + '</p></section>';
+  html += renderTaxPlatforms();
+  html += renderTaxAirport();
+  return html;
+}
+function renderTaxPlatforms() {
+  const info = taxInfo();
+  const plats = (info && info.platforms) || [];
+  if (!plats.length) {
+    return '<section class="card taped"><h2>退稅平台</h2><p class="note">這份旅程檔還沒有各店平台資料。先以店家當場說明為準，不要猜平台名稱。</p></section>';
+  }
+  let html = '<section class="card taped"><h2>要下載還是加書籤</h2><p class="hint">只列出官方有寫的入口。官網沒寫的，不會在這裡隨便補一個名字。</p>';
+  for (const p of plats) {
+    html += '<div class="plat"><p><b>' + esc(p.name) + '</b> <span class="badge">' + esc(kindLabel(p.kind)) + '</span></p>';
+    if (p.install) html += '<p class="note">' + esc(p.install) + '</p>';
+    if (p.fee) html += '<p class="note">手續費：' + esc(p.fee) + '</p>';
+    if (p.notes) html += '<p class="note">' + esc(p.notes) + '</p>';
+    if (p.url) html += '<div class="tools">' + linkBtn(p.url, '打開官方說明') + '</div>';
+    html += '</div>';
+  }
+  html += '</section>';
+  return html;
+}
+function renderTaxAirport() {
+  const ap = taxInfo() && taxInfo().airport;
+  if (!ap || !ap.name) return '';
+  let html = '<section class="card alt taped"><h2>' + esc(ap.name) + '</h2>';
+  if (ap.kiosk) html += '<p><b>機台位置</b>　' + esc(ap.kiosk) + '</p>';
+  if (ap.hoursNote) html += '<p class="note">' + esc(ap.hoursNote) + '</p>';
+  if (ap.flightHint) html += '<p class="note">' + esc(ap.flightHint) + '</p>';
+  if (ap.travelHint) html += '<p class="note">' + esc(ap.travelHint) + '</p>';
+  for (const n of (ap.notes || [])) html += '<p class="note">' + esc(n) + '</p>';
+  if (ap.kioskUrl) html += '<div class="tools">' + linkBtn(ap.kioskUrl, '機場官方說明', true) + '</div>';
+  html += '</section>';
+  return html;
+}
+function renderTaxStores() {
+  const info = taxInfo();
+  const stores = (info && info.stores) || [];
+  if (!stores.length) {
+    return '<section class="card taped"><h2>店家與商場</h2><p class="note">這份旅程檔還沒有店家退稅資料。結帳時看有沒有 TAX FREE 標示，再問店員怎麼登錄。</p></section>';
+  }
+  const areas = [];
+  for (const s of stores) if (s.area && areas.indexOf(s.area) < 0) areas.push(s.area);
+  const filter = ui.taxArea || '';
+  let html = '<div class="chips" style="margin:6px 0">';
+  html += '<button type="button" class="chip' + (!filter ? ' on' : '') + '" data-act="tax-area" data-area="">全部</button>';
+  for (const a of areas) html += '<button type="button" class="chip' + (filter === a ? ' on' : '') + '" data-act="tax-area" data-area="' + esc(a) + '">' + esc(a) + '</button>';
+  html += '</div>';
+  const shown = stores.filter((s) => !filter || s.area === filter);
+  for (const s of shown) {
+    const plat = taxPlatform(s.platformId);
+    const badge = s.taxFree === 'yes' ? 'hot' : (s.taxFree === 'no' ? 'danger' : '');
+    html += '<section class="card store"><div class="row"><div class="grow"><h2>' + esc(s.name) + '</h2>';
+    html += '<p class="meta">' + esc([s.mall, s.area, s.dayHint].filter(Boolean).join(' · ')) + '</p></div>';
+    html += '<span class="badge' + (badge ? ' ' + badge : '') + '">' + esc(tfLabel(s.taxFree)) + '</span></div>';
+    if (s.counter) html += '<p><b>櫃台</b>　' + esc(s.counter) + '</p>';
+    if (s.combine) html += '<p><b>合併收據</b>　' + esc(s.combine) + '</p>';
+    if (plat) html += '<p><b>退稅方式</b>　' + esc(plat.name) + '（' + esc(kindLabel(plat.kind)) + '）</p>';
+    if (s.platformNote) html += '<p class="note">' + esc(s.platformNote) + '</p>';
+    if (s.fee) html += '<p class="note">手續費：' + esc(s.fee) + '</p>';
+    if (s.thresholdNote) html += '<p class="note">' + esc(s.thresholdNote) + '</p>';
+    if (s.notes) html += '<p class="note">' + esc(s.notes) + '</p>';
+    const tools = [];
+    if (s.map) tools.push(linkBtn(s.map, '地圖'));
+    if (plat && plat.url) tools.push(linkBtn(plat.url, '退稅入口'));
+    for (const l of s.links) tools.push(linkBtn(l.href, l.label));
+    if (tools.length) html += '<div class="tools">' + tools.join('') + '</div>';
+    html += '</section>';
+  }
+  return html;
+}
+function renderTaxReceipts() {
+  const tot = taxTotals();
+  let html = '<section class="card"><h2>退稅收據</h2><p class="hint">同一家店、同一天未稅滿 ¥5,000 才能退。相片只存在這台手機。</p>';
+  html += '<div class="totbar"><div class="card" style="margin:8px 0 0"><p class="eyebrow">未稅合計</p><h3>' + fmtJPY(tot.pretax) + '</h3></div>';
+  html += '<div class="card" style="margin:8px 0 0"><p class="eyebrow">稅額約</p><h3>' + fmtJPY(tot.tax) + '</h3><p class="hint">' + (tot.twd == null ? '匯率還沒到' : fmtTWD(tot.twd)) + '（未扣手續費）</p></div></div>';
+  html += '<div class="tools"><button type="button" class="btn primary" data-act="add-tax-rx">新增收據</button></div></section>';
+  if (!taxReceipts.length) {
+    html += '<div class="card empty">' + bear('wave', 72) + '<p>還沒有退稅收據。買完可以記一筆，看有沒有滿額。</p></div>';
+    return html;
+  }
+  const groups = taxGroups(taxReceipts).sort((a, b) => (a.date + a.store).localeCompare(b.date + b.store));
+  for (const g of groups) {
+    const short = g.pretax < TAX_THRESHOLD;
+    html += '<section class="card' + (short ? '' : '') + '"><h3>' + esc(g.store) + '</h3>';
+    html += '<p class="meta">' + esc(g.date) + '　未稅 ' + fmtJPY(g.pretax);
+    if (short) html += '　<span class="badge danger">未滿 ¥5,000</span>';
+    html += '</p>';
+    if (short) html += '<p class="note">同一家店、同一天還沒滿未稅 ¥5,000，這幾筆可能還不能退。若商場櫃台允許合併當天其他合作店收據，以櫃台說明為準。</p>';
+    for (const e of g.items) {
+      const st = TAX_STATUSES.find((s) => s.id === e.status) || TAX_STATUSES[0];
+      html += '<div class="rx"><div class="grow"><p><b>未稅 ' + fmtJPY(e.pretax) + '</b>　稅 ' + fmtJPY(e.tax) + '（' + e.rate + '%）</p>';
+      if (e.platform) html += '<p class="hint">' + esc(e.platform) + '</p>';
+      html += '<p><span class="badge">' + esc(st.label) + '</span></p>';
+      if (e.note) html += '<p class="note">' + esc(e.note) + '</p>';
+      if (e.photoId) html += '<div class="pics"><button type="button" class="picbtn" data-act="view-pic" data-ctx="tax:' + esc(e.id) + '" data-i="0">' + picImg(e.photoId, 'picimg') + '</button></div>';
+      html += '</div><div class="stack"><button type="button" class="btn" data-act="edit-tax-rx" data-id="' + esc(e.id) + '">編輯</button></div></div>';
+    }
+    html += '</section>';
+  }
+  return html;
+}
+function renderTaxChecks() {
+  const items = taxChecklistItems();
+  const n = items.filter((c) => taxChecks[c.id]).length;
+  let html = '<section class="card taped"><h2>出發當天清單</h2><p class="hint">已勾 ' + n + ' / ' + items.length + '。勾選只存在這台手機。</p>';
+  for (const c of items) {
+    html += '<label class="ck"><input type="checkbox" data-change="tax-check" data-id="' + esc(c.id) + '"' + (taxChecks[c.id] ? ' checked' : '') + '><span>' + esc(c.text) + '</span></label>';
+  }
+  html += '</section>' + renderTaxAirport();
+  return html;
+}
+function renderTax() {
+  if (ui.tab !== 'tax') return '';
+  const sub = ['flow', 'stores', 'receipts', 'check'].includes(ui.taxSub) ? ui.taxSub : 'flow';
+  const info = taxInfo();
+  const title = (info && info.title) || '退稅';
+  let html = pageHead('TAX REFUND', title, 'cheer');
+  if (info && info.updated) html += '<p class="hint">資料更新日期：' + esc(info.updated) + '</p>';
+  html += '<div class="chips" style="margin-top:6px">';
+  const subs = [['flow', '流程'], ['stores', '店家'], ['receipts', '收據'], ['check', '出發清單']];
+  for (const [id, lab] of subs) html += '<button type="button" class="chip' + (sub === id ? ' on' : '') + '" data-act="tax-sub" data-sub="' + id + '">' + lab + '</button>';
+  html += '</div>';
+  if (sub === 'stores') html += renderTaxStores();
+  else if (sub === 'receipts') html += renderTaxReceipts();
+  else if (sub === 'check') html += renderTaxChecks();
+  else html += renderTaxFlow();
+  return html;
+}
+function openTaxReceiptForm(id) {
+  ui.taxSub = 'receipts';
+  const e = id ? taxReceipts.find((x) => x.id === id) : null;
+  const stores = ((taxInfo() && taxInfo().stores) || []).map((s) => s.name);
+  const plats = ((taxInfo() && taxInfo().platforms) || []).map((p) => p.name);
+  const c = e ? taxCalc(e.pretax, e.rate) : taxCalc(0, 10);
+  ui.modal = {
+    type: 'tax-receipt',
+    receiptId: e ? e.id : null,
+    photoBlob: null,
+    previewUrl: '',
+    ownPreview: false,
+    draft: {
+      store: e ? e.store : '',
+      date: e ? e.date : defaultExpenseDate(),
+      pretax: e ? String(e.pretax) : '',
+      inc: e ? String(c.inc) : '',
+      rate: String(c.rate),
+      platform: e ? e.platform : '',
+      status: e ? e.status : 'bought',
+      note: e ? e.note : '',
+      photoId: e ? e.photoId : '',
+      removePhoto: false
+    },
+    stores, plats
+  };
+  render();
+}
+function renderTaxReceiptModal(m) {
+  const d = m.draft;
+  const c = taxCalc(d.pretax, d.rate);
+  const names = (m.stores || []).map((n) => '<option value="' + esc(n) + '">').join('');
+  const plats = (m.plats || []).map((n) => '<option value="' + esc(n) + '">').join('');
+  const preview = m.previewUrl ? m.previewUrl : (d.photoId && !d.removePhoto && photoUrls.has(d.photoId) ? photoUrls.get(d.photoId) : '');
+  let body = '<div class="grab"></div><h2>' + (m.receiptId ? '編輯退稅收據' : '新增退稅收據') + '</h2>';
+  body += '<form data-form="tax-receipt"><datalist id="tax-stores">' + names + '</datalist><datalist id="tax-plats">' + plats + '</datalist>';
+  body += field('店家', '<input data-bind="store" data-focus="tax-store" list="tax-stores" value="' + esc(d.store) + '" placeholder="店名">');
+  body += field('購買日', '<input type="date" data-bind="date" value="' + esc(d.date) + '">');
+  body += field('稅率', '<select data-bind="rate" data-change="tax-recalc"><option value="10"' + (taxRateOf(d.rate) === 10 ? ' selected' : '') + '>10%</option><option value="8"' + (taxRateOf(d.rate) === 8 ? ' selected' : '') + '>8%</option></select>');
+  body += field('未稅金額（日圓）', '<input inputmode="numeric" data-bind="pretax" data-change="tax-recalc" data-focus="tax-pretax" value="' + esc(d.pretax) + '" placeholder="例如 5000">');
+  body += field('含稅金額（日圓）', '<input inputmode="numeric" data-bind="inc" data-change="tax-from-inc" data-focus="tax-inc" value="' + esc(d.inc) + '" placeholder="例如 5500">');
+  body += '<p class="hint">稅額約 ' + fmtJPY(c.tax) + '。改一邊會自動算另一邊。</p>';
+  body += field('退稅平台或櫃台（選填）', '<input data-bind="platform" list="tax-plats" value="' + esc(d.platform) + '">');
+  body += field('狀態', '<select data-bind="status">' + TAX_STATUSES.map((s) => '<option value="' + s.id + '"' + (d.status === s.id ? ' selected' : '') + '>' + esc(s.label) + '</option>').join('') + '</select>');
+  body += field('備註', '<textarea data-bind="note" rows="2">' + esc(d.note) + '</textarea>');
+  if (preview) body += '<img class="slotimg" alt="" src="' + esc(preview) + '">';
+  body += '<div class="tools"><label class="btn">加收據照片<input type="file" accept="image/*" hidden data-file="attach"></label>';
+  if (preview || d.photoId) body += '<button type="button" class="btn" data-act="remove-photo">移除照片</button>';
+  body += '</div><div class="stack" style="margin-top:10px"><button type="submit" class="btn primary block">存進這台手機</button>';
+  if (m.receiptId) body += '<button type="button" class="btn danger" data-act="delete-tax-rx">刪除這筆</button>';
+  body += '<button type="button" class="btn" data-act="close-modal">取消</button></div></form>';
+  return body;
+}
+function recalcTaxDraft(fromInc) {
+  const m = ui.modal;
+  if (!m || m.type !== 'tax-receipt' || !m.draft) return;
+  const d = m.draft;
+  if (fromInc) {
+    const c = taxFromInc(d.inc, d.rate);
+    d.pretax = d.inc === '' ? '' : String(c.pretax);
+    d.inc = d.inc === '' ? '' : String(c.inc);
+  } else {
+    const c = taxCalc(d.pretax, d.rate);
+    d.inc = d.pretax === '' ? '' : String(c.inc);
+  }
+  render();
+}
+async function saveTaxReceipt() {
+  const m = ui.modal;
+  if (!m || m.type !== 'tax-receipt') return;
+  const d = m.draft;
+  if (!String(d.store || '').trim()) { toast('請寫店家名稱'); return; }
+  const c = taxCalc(d.pretax, d.rate);
+  if (c.pretax <= 0) { toast('請填未稅或含稅金額'); return; }
+  let photoId = d.removePhoto ? '' : (d.photoId || '');
+  if (m.photoBlob) {
+    photoId = uid('trx');
+    try {
+      await idbPut(photoId, m.photoBlob);
+      setPicBlob(photoId, m.photoBlob, m.previewUrl);
+      m.ownPreview = false;
+    } catch (err) { toast('照片沒能存進去'); return; }
+  }
+  if (m.receiptId && d.photoId && photoId !== d.photoId) dropPic(d.photoId);
+  const rec = normTaxReceipt({
+    id: m.receiptId || uid('rx'),
+    store: String(d.store || '').trim(),
+    date: d.date,
+    pretax: c.pretax,
+    rate: c.rate,
+    platform: d.platform,
+    status: d.status,
+    note: d.note,
+    photoId,
+    createdAt: (taxReceipts.find((x) => x.id === m.receiptId) || {}).createdAt || new Date().toISOString()
+  }, null);
+  const i = taxReceipts.findIndex((x) => x.id === rec.id);
+  if (i >= 0) taxReceipts[i] = rec;
+  else taxReceipts.push(rec);
+  if (m.ownPreview && m.previewUrl) URL.revokeObjectURL(m.previewUrl);
+  ui.modal = null;
+  save(); render();
+  hydratePhotos();
+  toast('收據已記在這台手機');
+}
+async function deleteTaxReceipt() {
+  const id = ui.modal && ui.modal.receiptId;
+  if (!id) return;
+  const ok = await confirmSheet('刪掉這筆退稅收據？', '刪除');
+  if (!ok) return;
+  const i = taxReceipts.findIndex((x) => x.id === id);
+  if (i >= 0) {
+    if (taxReceipts[i].photoId) dropPic(taxReceipts[i].photoId);
+    taxReceipts.splice(i, 1);
+  }
+  ui.modal = null;
+  save(); render();
+}
+function picsForTax(id) {
+  const e = taxReceipts.find((x) => x.id === id);
+  return (e && e.photoId) ? [e.photoId] : [];
+}
+
 function dayToText(day, includeNotes) {
   const lines = [];
   lines.push(formatShort(day.date) + ' ' + (day.title || ''));
@@ -2049,7 +2526,7 @@ function exportCsv() {
   download(safeName(doc.trip.title) + '-expenses.csv', new Blob([csv], { type: 'text/csv;charset=utf-8' }));
 }
 async function exportBackup() {
-  const ok = await confirmSheet('這個檔包含行程、我的備註（含圖片）、吉祥物圖片、優惠券、購物清單、旅費和收據縮圖。只留給自己，不要傳到群組。畫面鎖密碼不會放進去。', '仍然匯出');
+  const ok = await confirmSheet('這個檔包含行程、我的備註（含圖片）、吉祥物圖片、優惠券、購物清單、旅費、退稅收據、出國前清單和出發清單勾選。只留給自己，不要傳到群組。畫面鎖密碼不會放進去。', '仍然匯出');
   if (!ok) return;
   const photos = {};
   for (const pid of allPhotoIds()) {
@@ -2063,7 +2540,7 @@ async function exportBackup() {
     version: 1,
     savedAt: new Date().toISOString(),
     state: {
-      doc, pristine, expenses, notePics, coupons, shopList,
+      doc, pristine, expenses, notePics, coupons, shopList, taxReceipts, taxChecks, preTripChecks, preTripCustom, preTripHidden, preTripEdits,
       settings: { rateOverride: settings.rateOverride, dailyBudget: settings.dailyBudget, mascotId: settings.mascotId || null },
       weatherCache, rateCache
     },
@@ -2297,13 +2774,13 @@ async function restoreDefault() {
   save(); render(); toast('行程已回到匯入時的內容');
 }
 async function clearAll() {
-  const ok = await confirmSheet('會刪掉這台手機上的行程、備註與圖片、吉祥物圖片、優惠券、購物清單、旅費、收據、匯率設定和畫面鎖。刪了就回不來，除非你另外存了備份。', '永久刪除');
+  const ok = await confirmSheet('會刪掉這台手機上的行程、備註與圖片、吉祥物圖片、優惠券、購物清單、旅費、退稅收據、出國前清單、出發清單勾選、匯率設定和畫面鎖。刪了就回不來，除非你另外存了備份。', '永久刪除');
   if (!ok) return;
   try { await idbClear(); } catch (e) {}
   try { localStorage.removeItem(KEY); } catch (e) {}
   photoUrls.forEach((u) => URL.revokeObjectURL(u));
   photoUrls.clear();
-  doc = null; pristine = null; expenses = []; notePics = {}; coupons = []; shopList = [];
+  doc = null; pristine = null; expenses = []; notePics = {}; coupons = []; shopList = []; taxReceipts = []; taxChecks = {}; preTripChecks = {}; preTripCustom = []; preTripHidden = []; preTripEdits = {};
   settings = defaultSettings();
   weatherCache = null; rateCache = null;
   live = { locations: {}, loading: false, failed: 0, rateError: false };
@@ -2344,6 +2821,194 @@ function renderTips() {
   if (!tips.length) return '';
   return tips.map((t) => '<div class="tip">' + esc(t) + '</div>').join('');
 }
+function normalizePreTrip(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const linkOf = (it) => {
+    const href = safeUrl(it && it.href);
+    return href ? { href, linkLabel: clip(it.linkLabel, 40) || '連結' } : { href: '', linkLabel: '' };
+  };
+  const groups = (Array.isArray(raw.groups) ? raw.groups : []).slice(0, 12).map((g, i) => ({
+    id: clip((g && g.id) || ('pg' + i), 40),
+    title: clip(g && g.title, 40),
+    items: (Array.isArray(g && g.items) ? g.items : []).slice(0, 24).map((it, j) => {
+      const L = linkOf(it);
+      return {
+        id: clip((it && it.id) || ('pi' + i + '_' + j), 40),
+        text: clip(it && it.text, 240),
+        href: L.href,
+        linkLabel: L.linkLabel
+      };
+    }).filter((it) => it.id && it.text)
+  })).filter((g) => g.id && (g.title || g.items.length));
+  if (!groups.length && !clip(raw.title, 40)) return null;
+  return { title: clip(raw.title, 40) || '出國前確認清單', groups };
+}
+function preTripSeed() {
+  return (doc && doc.preTripChecklist) || { title: '出國前確認清單', groups: [] };
+}
+function preTripIsHidden(id) { return preTripHidden.indexOf(id) >= 0; }
+function preTripVisibleGroups() {
+  const src = preTripSeed();
+  const groups = src.groups.map((g) => ({
+    id: g.id,
+    title: g.title,
+    items: g.items.filter((it) => !preTripIsHidden(it.id)).map((it) => ({
+      id: it.id,
+      text: preTripEdits[it.id] || it.text,
+      href: it.href,
+      linkLabel: it.linkLabel,
+      custom: false,
+      groupId: g.id
+    }))
+  }));
+  for (const it of preTripCustom) {
+    if (preTripIsHidden(it.id)) continue;
+    let g = groups.find((x) => x.id === it.groupId);
+    if (!g) {
+      g = { id: 'mine', title: '我新增的', items: [] };
+      groups.push(g);
+    }
+    g.items.push({ id: it.id, text: it.text, href: it.href || '', linkLabel: it.linkLabel || '', custom: true, groupId: g.id });
+  }
+  return groups.filter((g) => g.items.length);
+}
+function preTripStats() {
+  let total = 0, done = 0;
+  for (const g of preTripVisibleGroups()) {
+    for (const it of g.items) {
+      total += 1;
+      if (preTripChecks[it.id]) done += 1;
+    }
+  }
+  return { total, done };
+}
+function preTripWhen() {
+  const c = countdown();
+  if (c.mode === 'before') return '離出發還有 ' + c.n + ' 天';
+  if (c.mode === 'during' && Number(c.n) === 1) return '今天出發';
+  if (c.mode === 'during') return '已經在旅途中';
+  return '這趟已經結束';
+}
+function preTripGroupOptions() {
+  const ids = [];
+  const labels = [];
+  for (const g of (preTripSeed().groups || [])) {
+    if (!g.id) continue;
+    ids.push(g.id);
+    labels.push({ id: g.id, title: g.title || '未命名' });
+  }
+  if (ids.indexOf('mine') < 0) labels.push({ id: 'mine', title: '我新增的' });
+  return labels;
+}
+function renderPreTrip() {
+  const src = preTripSeed();
+  const groups = preTripVisibleGroups();
+  const st = preTripStats();
+  const pct = st.total ? Math.round(st.done * 100 / st.total) : 0;
+  const only = !!ui.preTripOpenOnly;
+  let html = '<section class="card taped pretrip" id="pretrip">';
+  html += '<p class="eyebrow">BEFORE DEPARTURE</p>';
+  html += '<h2>' + esc(src.title || '出國前確認清單') + '</h2>';
+  html += '<p class="meta">' + esc(preTripWhen()) + ' · 已勾 ' + st.done + ' / ' + st.total + '</p>';
+  html += '<div class="prebar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><span style="width:' + pct + '%"></span></div>';
+  html += '<p class="hint">勾選和你自己加的項目只存在這台手機。12/18 機場退稅請看「退稅」分頁的出發清單。</p>';
+  html += '<div class="tools"><button type="button" class="btn primary" data-act="pretrip-add">新增項目</button>';
+  html += '<label class="checkline"><input type="checkbox" data-change="pretrip-open-only"' + (only ? ' checked' : '') + '>只看還沒勾的</label></div>';
+  if (!groups.length) {
+    html += '<div class="empty" style="margin-top:10px">' + bear('wave', 64) + '<p>還沒有清單項目。可以自己新增。</p></div>';
+  }
+  for (const g of groups) {
+    const shown = only ? g.items.filter((it) => !preTripChecks[it.id]) : g.items;
+    const gd = g.items.filter((it) => preTripChecks[it.id]).length;
+    if (only && !shown.length) continue;
+    html += '<div class="pregrp"><h3>' + esc(g.title || '項目') + '</h3>';
+    html += '<p class="hint">' + gd + ' / ' + g.items.length + '</p>';
+    for (const it of shown) {
+      html += '<div class="preitem"><label class="ck"><input type="checkbox" data-change="pretrip-check" data-id="' + esc(it.id) + '"' + (preTripChecks[it.id] ? ' checked' : '') + '><span>' + esc(it.text) + '</span></label>';
+      html += '<div class="tools preacts">';
+      if (it.href) html += linkBtn(it.href, it.linkLabel || '連結');
+      html += '<button type="button" class="btn quiet" data-act="pretrip-edit" data-id="' + esc(it.id) + '">編輯</button>';
+      html += '<button type="button" class="btn quiet" data-act="pretrip-del" data-id="' + esc(it.id) + '">刪除</button>';
+      html += '</div></div>';
+    }
+    html += '</div>';
+  }
+  html += '</section>';
+  return html;
+}
+function findPreTripItem(id) {
+  for (const g of preTripVisibleGroups()) {
+    const it = g.items.find((x) => x.id === id);
+    if (it) return it;
+  }
+  return null;
+}
+function openPreTripForm(id) {
+  const it = id ? findPreTripItem(id) : null;
+  const groups = preTripGroupOptions();
+  const groupId = it ? it.groupId : (groups[0] && groups[0].id) || 'mine';
+  ui.modal = {
+    type: 'pretrip',
+    itemId: it ? it.id : null,
+    custom: !!(it && it.custom),
+    draft: {
+      text: it ? it.text : '',
+      groupId,
+      href: it ? (it.href || '') : '',
+      linkLabel: it ? (it.linkLabel || '') : ''
+    }
+  };
+  render();
+}
+function renderPreTripModal(m) {
+  const d = m.draft;
+  const groups = preTripGroupOptions();
+  let body = '<div class="grab"></div><h2>' + (m.itemId ? '編輯清單項目' : '新增清單項目') + '</h2>';
+  body += '<form data-form="pretrip">';
+  body += field('項目', '<textarea data-bind="text" data-focus="pretrip-text" rows="3" placeholder="例如：已下載登機證">' + esc(d.text) + '</textarea>');
+  body += field('分類', '<select data-bind="groupId">' + groups.map((g) => '<option value="' + esc(g.id) + '"' + (d.groupId === g.id ? ' selected' : '') + '>' + esc(g.title) + '</option>').join('') + '</select>');
+  body += field('連結（選填）', '<input data-bind="href" inputmode="url" value="' + esc(d.href) + '" placeholder="https://">');
+  body += field('連結名稱（選填）', '<input data-bind="linkLabel" value="' + esc(d.linkLabel) + '" placeholder="例如 官方網站">');
+  body += '<div class="stack" style="margin-top:10px"><button type="submit" class="btn primary block">存進這台手機</button>';
+  if (m.itemId) body += '<button type="button" class="btn danger" data-act="pretrip-del" data-id="' + esc(m.itemId) + '">刪除這項</button>';
+  body += '<button type="button" class="btn" data-act="close-modal">取消</button></div></form>';
+  return body;
+}
+function savePreTripItem() {
+  const m = ui.modal;
+  if (!m || m.type !== 'pretrip') return;
+  const text = String(m.draft.text || '').trim();
+  if (!text) { toast('請寫清單內容'); return; }
+  const groupId = clip(m.draft.groupId, 40) || 'mine';
+  const href = safeUrl(m.draft.href || '');
+  const linkLabel = clip(m.draft.linkLabel, 40);
+  if (m.itemId && !m.custom) {
+    preTripEdits[m.itemId] = clip(text, 240);
+    // seed items keep original group; ignore group change for seeds to avoid breaking ids
+  } else if (m.itemId && m.custom) {
+    const it = preTripCustom.find((x) => x.id === m.itemId);
+    if (it) { it.text = clip(text, 240); it.groupId = groupId; it.href = href; it.linkLabel = linkLabel; }
+  } else {
+    if (preTripCustom.length >= 80) { toast('自己加的項目最多 80 筆'); return; }
+    preTripCustom.push({ id: uid('pt'), groupId, text: clip(text, 240), href, linkLabel });
+  }
+  ui.modal = null;
+  save(); render();
+  toast('已存進這台手機');
+}
+async function deletePreTripItem(id) {
+  const it = findPreTripItem(id);
+  if (!it) return;
+  const ok = await confirmSheet('刪掉這一個清單項目？', '刪除');
+  if (!ok) return;
+  if (it.custom) preTripCustom = preTripCustom.filter((x) => x.id !== id);
+  else if (preTripHidden.indexOf(id) < 0) preTripHidden.push(id);
+  delete preTripChecks[id];
+  delete preTripEdits[id];
+  if (ui.modal) ui.modal = null;
+  save(); render();
+}
+
 function renderOverview() {
   const c = countdown();
   const big = c.mode === 'after' ? '結束' : String(c.n);
@@ -2352,6 +3017,7 @@ function renderOverview() {
   const nights = doc.trip.nights != null ? ' · ' + esc(doc.trip.nights) + ' 晚' : '';
   let html = pageHead('OVERVIEW', '旅程總覽', 'wave');
   html += '<section class="card taped alt"><div class="row"><div class="grow"><p class="eyebrow">MY TRIP · ' + doc.days.length + ' 天' + nights + '</p><h2>' + esc(doc.trip.title) + '</h2><p class="sub">' + esc(doc.trip.subtitle || '') + '</p></div><div class="count"><b>' + esc(big) + '</b><span>' + esc(c.label) + '</span></div></div><p class="meta">' + formatShort(doc.trip.startDate) + ' → ' + formatShort(doc.trip.endDate) + '</p><p class="meta">' + party + '</p></section>';
+  html += renderPreTrip();
   if (focus && focus.day) {
     const preview = focus.day.activities.slice(0, 3).map((a) => '<p class="note"><b>' + esc(a.time || '—') + '</b> ' + esc(a.title) + '</p>').join('');
     html += '<section class="card"><p class="eyebrow">' + esc(focus.label) + '</p><h2>' + esc(formatShort(focus.day.date)) + '</h2><p>' + esc(focus.day.title) + '</p>' + preview + '<div class="stack"><button type="button" class="btn primary" data-act="goto-day" data-id="' + esc(focus.day.id) + '">打開這一天</button></div></section>';
@@ -2612,7 +3278,7 @@ function renderSettings() {
   html += '<section class="card"><h2>吉祥物圖片</h2><div class="row" style="align-items:center">' + bear('face', 72) + '<div class="grow"><p class="note">預設是手帳裡的小熊。也可以換成你手機裡的圖，只存在這台手機，不會上傳，也不會進「分享這天」。</p></div></div><div class="stack" style="margin-top:10px"><label class="btn primary block">換成我的圖<input type="file" accept="image/*" hidden data-file="mascot"></label>';
   if (settings.mascotId) html += '<button type="button" class="btn block" data-act="mascot-reset">恢復預設小熊</button>';
   html += '</div></section>';
-  html += '<section class="card"><h2>備份</h2><div class="warn">完整備份包含行程、我的備註（含圖片）、吉祥物圖片、優惠券、購物清單、旅費和收據縮圖。只留給自己。</div><div class="stack"><button type="button" class="btn primary" data-act="export-backup">匯出完整備份</button><label class="btn">匯入備份或旅程檔<input type="file" accept="application/json,.json" hidden data-file="import"></label><button type="button" class="btn" data-act="export-csv">匯出旅費 CSV</button></div></section>';
+  html += '<section class="card"><h2>備份</h2><div class="warn">完整備份包含行程、我的備註（含圖片）、吉祥物圖片、優惠券、購物清單、旅費、退稅收據、出國前清單和出發清單勾選。只留給自己。</div><div class="stack"><button type="button" class="btn primary" data-act="export-backup">匯出完整備份</button><label class="btn">匯入備份或旅程檔<input type="file" accept="application/json,.json" hidden data-file="import"></label><button type="button" class="btn" data-act="export-csv">匯出旅費 CSV</button></div></section>';
   html += '<section class="card"><h2>行程</h2><div class="stack"><button type="button" class="btn" data-act="restore">還原預設行程</button></div><p class="hint">回到這次匯入檔的活動、集合資訊和訂位狀態。備註和旅費留著。</p></section>';
   html += '<section class="card"><h2>這台手機</h2><p class="note">吉祥物圖片、備註圖片、優惠券、購物清單的照片都壓縮後只存在這台手機，不會上傳。會連線的只有三件事：天氣（只送經緯度和預報參數）、日圓匯率，以及你按下收據辨識時才載入的辨識程式。沒有帳號，沒有統計。</p><p class="note">不加 service worker。頁面要先開過一次；行程存在這台手機。清除瀏覽器資料會一併刪掉。</p><button type="button" class="btn danger block" data-act="clear-all">清除本機所有資料</button></section>';
   return html;
@@ -2631,7 +3297,7 @@ function renderModal() {
   }
   if (m.type === 'share') {
     const text = shareTextOf(m.dayIds, m.includeNotes);
-    return shell('<div class="grab"></div><h2>分享這幾天</h2><p class="hint">預設不含備註，也不含旅費、收據、吉祥物圖片、優惠券、購物清單。勾了也只多備註文字，圖片永遠不會附上。</p><label class="checkline"><input type="checkbox" data-change="share-notes"' + (m.includeNotes ? ' checked' : '') + '>附上我的備註</label><pre class="preview">' + esc(text) + '</pre><div class="stack"><button type="button" class="btn primary" data-act="share-text">分享文字</button><button type="button" class="btn" data-act="share-json">下載 JSON</button><button type="button" class="btn" data-act="close-modal">關閉</button></div>', true);
+    return shell('<div class="grab"></div><h2>分享這幾天</h2><p class="hint">預設不含備註，也不含旅費、退稅收據、出國前清單、吉祥物圖片、優惠券、購物清單。勾了也只多備註文字，圖片永遠不會附上。</p><label class="checkline"><input type="checkbox" data-change="share-notes"' + (m.includeNotes ? ' checked' : '') + '>附上我的備註</label><pre class="preview">' + esc(text) + '</pre><div class="stack"><button type="button" class="btn primary" data-act="share-text">分享文字</button><button type="button" class="btn" data-act="share-json">下載 JSON</button><button type="button" class="btn" data-act="close-modal">關閉</button></div>', true);
   }
   if (m.type === 'mascot') {
     let body = '<div class="grab"></div><h2>調整吉祥物圖片</h2>';
@@ -2640,6 +3306,12 @@ function renderModal() {
     body += '<label class="field" style="width:100%"><span>縮放</span><input type="range" min="1" max="3" step="0.01" data-mascot="zoom" data-focus="mascot-zoom" value="' + esc(String(m.zoom || 1)) + '"></label></div>';
     body += '<div class="stack"><button type="button" class="btn primary block" data-act="mascot-save">用這張</button><button type="button" class="btn" data-act="close-modal">取消</button></div>';
     return shell(body, true);
+  }
+  if (m.type === 'tax-receipt') {
+    return shell(renderTaxReceiptModal(m), true);
+  }
+  if (m.type === 'pretrip') {
+    return shell(renderPreTripModal(m), true);
   }
   if (m.type === 'pinset') {
     const d = m.draft;
@@ -2746,6 +3418,7 @@ function renderApp() {
   else if (tab.id === 'money') body = renderMoney();
   else if (tab.id === 'outfit') body = renderOutfit();
   else if (tab.id === 'shop') body = renderShop();
+  else if (tab.id === 'tax') body = renderTax();
   else body = renderSettings();
   return '<div class="app">' + renderHeader() + '<main class="pad" id="main">' + body + '</main>' + renderNav() + '</div>';
 }
@@ -2873,6 +3546,7 @@ function onClick(e) {
     if (ui.tab === 'money') openExpenseForm();
     else if (ui.tab === 'outfit') refreshWeather(true);
     else if (ui.tab === 'shop') { if (ui.shopTab === 'items') openItemForm(); else openCouponForm(); }
+    else if (ui.tab === 'tax') { openTaxReceiptForm(); }
     else openActivityForm(ui.openDay || pickOpenDay());
     return;
   }
@@ -2912,6 +3586,14 @@ function onClick(e) {
   if (act === 'share-text') { shareText(shareTextOf(currentShareIds(), currentIncludeNotes())); return; }
   if (act === 'share-json') { exportDaysJson(currentShareIds(), currentIncludeNotes()); return; }
   if (act === 'shop-sub') { ui.shopTab = btn.dataset.sub === 'items' ? 'items' : 'coupons'; render(); return; }
+  if (act === 'tax-sub') { ui.taxSub = ['flow','stores','receipts','check'].includes(btn.dataset.sub) ? btn.dataset.sub : 'flow'; render(); return; }
+  if (act === 'tax-area') { ui.taxArea = btn.dataset.area || ''; render(); return; }
+  if (act === 'add-tax-rx') { openTaxReceiptForm(); return; }
+  if (act === 'pretrip-add') { openPreTripForm(); return; }
+  if (act === 'pretrip-edit') { openPreTripForm(btn.dataset.id); return; }
+  if (act === 'pretrip-del') { deletePreTripItem(btn.dataset.id || (ui.modal && ui.modal.itemId)); return; }
+  if (act === 'edit-tax-rx') { openTaxReceiptForm(btn.dataset.id); return; }
+  if (act === 'delete-tax-rx') { deleteTaxReceipt(); return; }
   if (act === 'shop-filter') { ui.shopStore = btn.dataset.store || ''; render(); return; }
   if (act === 'add-coupon') { openCouponForm(); return; }
   if (act === 'edit-coupon') { openCouponForm(btn.dataset.id); return; }
@@ -2933,7 +3615,7 @@ function onClick(e) {
   if (act === 'add-expense') { openExpenseForm(); return; }
   if (act === 'edit-expense') { openExpenseForm(btn.dataset.id); return; }
   if (act === 'delete-expense') { deleteExpense(btn.dataset.id || (ui.modal && ui.modal.expenseId)); return; }
-  if (act === 'remove-photo' && ui.modal && ui.modal.type === 'expense') {
+  if (act === 'remove-photo' && ui.modal && (ui.modal.type === 'expense' || ui.modal.type === 'tax-receipt')) {
     ui.modal.draft.removePhoto = true;
     ui.modal.photoBlob = null;
     if (ui.modal.ownPreview && ui.modal.previewUrl) URL.revokeObjectURL(ui.modal.previewUrl);
@@ -3041,6 +3723,19 @@ function onChange(e) {
     if (!t.checked && i >= 0) ui.selected.splice(i, 1);
     render(); return;
   }
+  if (t.dataset.change === 'pretrip-check') {
+    const id = clip(t.dataset.id, 40);
+    if (id) { if (t.checked) preTripChecks[id] = true; else delete preTripChecks[id]; save(); render(); }
+    return;
+  }
+  if (t.dataset.change === 'pretrip-open-only') { ui.preTripOpenOnly = t.checked; render(); return; }
+  if (t.dataset.change === 'tax-check') {
+    const id = clip(t.dataset.id, 40);
+    if (id) { if (t.checked) taxChecks[id] = true; else delete taxChecks[id]; save(); render(); }
+    return;
+  }
+  if (t.dataset.change === 'tax-recalc' && ui.modal && ui.modal.type === 'tax-receipt') { recalcTaxDraft(false); return; }
+  if (t.dataset.change === 'tax-from-inc' && ui.modal && ui.modal.type === 'tax-receipt') { recalcTaxDraft(true); return; }
   if (t.dataset.change === 'share-notes') {
     if (ui.modal && ui.modal.type === 'share') ui.modal.includeNotes = t.checked;
     else ui.includeNotes = t.checked;
@@ -3054,6 +3749,8 @@ function onSubmit(e) {
   if (kind === 'expense') saveExpense();
   if (kind === 'coupon') saveCoupon();
   if (kind === 'item') saveItem();
+  if (kind === 'tax-receipt') saveTaxReceipt();
+  if (kind === 'pretrip') savePreTripItem();
   if (kind === 'pin') savePin();
 }
 
