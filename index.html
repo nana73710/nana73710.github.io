@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="旅手帳">
 <title>旅手帳</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net; worker-src blob: https://cdn.jsdelivr.net; connect-src https://api.open-meteo.com https://open.er-api.com https://cdn.jsdelivr.net; manifest-src blob:;">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; object-src blob:; frame-src blob:; img-src data: blob:; style-src 'unsafe-inline'; font-src data:; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net; worker-src blob: https://cdn.jsdelivr.net; connect-src https://api.open-meteo.com https://open.er-api.com https://cdn.jsdelivr.net; manifest-src blob:;">
 <style>
   :root {
     --paper: #f3eee2;
@@ -364,6 +364,64 @@
     color: var(--muted); font-size: 13px; font-weight: 700;
   }
 
+
+  /* v6: day weather, flights, boarding passes, trains, collapsible pre-trip, tax store summary */
+  .daywx { margin: 10px 0 4px; padding: 10px 12px; border: 2px solid var(--ink); border-radius: 16px; background: #eef4fb; }
+  .daywx-main { display: flex; align-items: center; gap: 10px; }
+  .daywx-ico { font-size: 32px; line-height: 1; }
+  .daywx-top { font-size: 13px; color: var(--muted); font-weight: 700; }
+  .daywx-temp { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+  .daywx-temp b { font-family: var(--serif); font-size: 26px; }
+  .daywx-temp span { font-size: 13px; font-weight: 700; }
+  .daywx-refresh { flex: 0 0 44px; padding: 0; font-size: 20px; }
+  .daywx-tips { margin-top: 6px; font-size: 14px; font-weight: 700; }
+  .daywx .hint { margin-top: 2px; }
+  .flight { margin-top: 8px; border: 2px solid var(--ink); border-radius: 16px; background: #fffdf8; overflow: hidden; }
+  .fl-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #d5e3f7; border-bottom: 2px solid var(--ink); flex-wrap: wrap; }
+  .fl-badge { background: #fff; }
+  .fl-code { font-size: 20px; letter-spacing: 0.04em; }
+  .fl-air { font-size: 13px; font-weight: 700; color: var(--muted); }
+  .fl-route { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; align-items: center; padding: 10px 12px; }
+  .fl-leg { display: flex; flex-direction: column; }
+  .fl-route .fl-leg:last-child { text-align: right; align-items: flex-end; }
+  .fl-t { font-family: var(--serif); font-size: 28px; font-weight: 700; line-height: 1.1; }
+  .fl-p { font-weight: 700; font-size: 14px; }
+  .fl-tz, .fl-k { font-size: 12px; color: var(--muted); font-weight: 700; }
+  .fl-mid { display: flex; flex-direction: column; align-items: center; color: var(--muted); font-size: 18px; }
+  .fl-mid small { font-size: 11px; font-weight: 700; white-space: nowrap; }
+  .fl-confirm { padding: 0 12px 8px; }
+  .bp { border-top: 1px dashed #c9bfae; padding: 8px 12px 10px; }
+  .bp-title { font-weight: 800; }
+  .bp-pdf { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 100%; background: #fdecea; gap: 2px; padding: 4px; }
+  .bp-pdf b { font-size: 18px; color: #a33; }
+  .bp-pdf small { font-size: 10px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vstage.pdf { flex-direction: column; gap: 8px; padding-left: 6px; padding-right: 6px; }
+  .bp-frame { width: 100%; flex: 1; min-height: 0; border: 0; background: #fff; }
+  .bp-open { flex: 0 0 auto; }
+  .train { margin-top: 8px; border: 2px solid var(--ink); border-radius: 16px; background: #fffaf0; padding: 10px 12px; }
+  .tr-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .tr-kind { background: #e05a4f; color: #fff; border-color: var(--ink); }
+  .tr-ja { font-size: 24px; font-weight: 800; letter-spacing: 0.02em; }
+  .tr-zh { font-weight: 700; margin-top: 2px; }
+  .tr-route { margin-top: 4px; font-size: 14px; }
+  .tr-dl { margin: 6px 0 0; }
+  .tr-dl > div { display: grid; grid-template-columns: 44px 1fr; gap: 6px; padding: 4px 0; border-top: 1px dashed #d9d0c0; font-size: 14px; }
+  .tr-dl dt { font-weight: 800; color: var(--muted); }
+  .tr-dl dd { margin: 0; }
+  .pre-toggle { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; background: transparent; padding: 0; min-height: 44px; }
+  .pre-toggle .grow { display: flex; flex-direction: column; min-width: 0; }
+  .pre-title { font-family: var(--serif); font-size: 24px; font-weight: 700; line-height: 1.25; }
+  .pre-chev { flex: 0 0 auto; border: 2px solid var(--ink); border-radius: 999px; padding: 6px 10px; font-size: 13px; font-weight: 800; background: var(--mustard); }
+  .pretrip.collapsed .prebar { margin-bottom: 0; }
+  .store.mine { border-width: 3px; }
+  .mine-tag { color: #a3541b; }
+  .steps { margin: 4px 0 4px; padding-left: 1.3em; font-size: 14px; }
+  .steps li { margin: 2px 0; }
+  .storesum p.note { margin-top: 6px; }
+  .daywx-links { display: flex; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .daywx-links span { font-size: 12px; font-weight: 800; color: var(--muted); }
+  .daywx-links .btn { padding: 5px 10px; font-size: 13px; border-radius: 999px; min-height: 32px; }
+
   @media (max-width: 360px) {
     .donut-wrap { grid-template-columns: 1fr; justify-items: center; }
     .stats { grid-template-columns: repeat(2, 1fr); }
@@ -390,13 +448,13 @@ const EXP_CATS = [
   { id: '購物', color: '#e3c15a' },
   { id: '門票', color: '#8ec9b5' },
   { id: '住宿', color: '#8e7cc3' },
+  { id: '幫別人買', color: '#d98fae' },
   { id: '其他', color: '#c5b8a8' }
 ];
 const TABS = [
   { id: 'overview', label: '旅程總覽', icon: 'book', eye: 'OVERVIEW', title: '旅程總覽' },
   { id: 'days', label: '每日行程', icon: 'cal', eye: 'ITINERARY', title: '每日行程' },
   { id: 'money', label: '旅費記帳', icon: 'wallet', eye: 'EXPENSES', title: '旅費記帳' },
-  { id: 'outfit', label: '天氣穿搭', icon: 'cloud', eye: 'OUTFIT', title: '天氣穿搭' },
   { id: 'shop', label: '優惠購物', icon: 'tag', eye: 'SAVED', title: '優惠・購物' },
   { id: 'tax', label: '退稅', icon: 'yen', eye: 'TAX REFUND', title: '退稅' },
   { id: 'settings', label: '設定', icon: 'gear', eye: 'SETTINGS', title: '設定' }
@@ -422,6 +480,7 @@ let preTripChecks = {};
 let preTripCustom = [];
 let preTripHidden = [];
 let preTripEdits = {};
+let boardingPasses = {};
 let installedName = '';
 let iconUrl = '';
 let manifestUrl = '';
@@ -430,7 +489,7 @@ const photoLoading = new Set();
 const app = document.getElementById('app');
 
 function defaultSettings() {
-  return { rateOverride: null, dailyBudget: null, mascotId: null, pinHash: null, pinSalt: null, pinFails: 0, pinWaitUntil: 0 };
+  return { rateOverride: null, dailyBudget: null, mascotId: null, pinHash: null, pinSalt: null, pinFails: 0, pinWaitUntil: 0, preTripOpen: false };
 }
 function freshUi() {
   return { tab: 'overview', shopTab: 'coupons', shopStore: '', shopOpenOnly: false, taxSub: 'flow', taxArea: '', preTripOpenOnly: false, openDay: null, selectMode: false, selected: [], includeNotes: false, modal: null, toast: '', pinEntry: '' };
@@ -760,6 +819,7 @@ function load() {
     rateCache = data.rateCache || null;
     notePics = {};
     for (const [k, v] of Object.entries(data.notePics || {})) { if (Array.isArray(v) && v.length) notePics[String(k).slice(0, 90)] = v.map((x) => clip(x, 80)).slice(0, MAX_NOTE_PICS); }
+    boardingPasses = normBoarding(data.boardingPasses, null);
     coupons = (Array.isArray(data.coupons) ? data.coupons : []).map((c) => normCoupon(c || {}, new Set([clip((c || {}).imageId, 80), clip((c || {}).codeId, 80)]))).slice(0, 200);
     shopList = (Array.isArray(data.shopList) ? data.shopList : []).map((it) => normItem(it || {}, new Set((Array.isArray((it || {}).photoIds) ? it.photoIds : []).map((x) => clip(x, 80))))).slice(0, 500);
     taxReceipts = (Array.isArray(data.taxReceipts) ? data.taxReceipts : []).map((e) => normTaxReceipt(e || {}, null)).slice(0, 300);
@@ -772,7 +832,7 @@ function load() {
 }
 function save() {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ settings, pristine, doc, expenses, notePics, coupons, shopList, taxReceipts, taxChecks, preTripChecks, preTripCustom, preTripHidden, preTripEdits, weatherCache, rateCache }));
+    localStorage.setItem(KEY, JSON.stringify({ settings, pristine, doc, expenses, notePics, boardingPasses, coupons, shopList, taxReceipts, taxChecks, preTripChecks, preTripCustom, preTripHidden, preTripEdits, weatherCache, rateCache }));
   } catch (e) { toast('這台手機的空間不夠，沒能存進去。'); }
 }
 
@@ -782,7 +842,7 @@ function normalizeActivity(a, i, j) {
     label: clip(l && l.label, 40) || '連結',
     href: safeUrl(l && l.href)
   })).filter((l) => l.href).slice(0, 3);
-  return {
+  const out = {
     id: clip(a.id || ('a' + i + '_' + j), 40),
     time: clip(a.time, 20),
     title: clip(a.title, 80),
@@ -794,6 +854,54 @@ function normalizeActivity(a, i, j) {
     syncMeeting: !!a.syncMeeting,
     links
   };
+  const fl = normalizeFlightInfo(a.flight);
+  if (fl) out.flight = fl;
+  const tr = normalizeTrainInfo(a.train);
+  if (tr) out.train = tr;
+  return out;
+}
+function normLeg(e) {
+  const x = e || {};
+  return {
+    time: clip(x.time, 10),
+    tz: clip(x.tz, 16),
+    place: clip(x.place, 60),
+    code: clip(x.code, 8)
+  };
+}
+function normalizeFlightInfo(f) {
+  if (!f || typeof f !== 'object') return null;
+  const out = {
+    label: clip(f.label, 20),
+    code: clip(f.code, 20),
+    airline: clip(f.airline, 40),
+    dep: normLeg(f.dep),
+    arr: normLeg(f.arr),
+    duration: clip(f.duration, 40),
+    boardingPass: f.boardingPass !== false,
+    confirm: clip(f.confirm, 200)
+  };
+  if (!out.code && !out.dep.time && !out.arr.time) return null;
+  return out;
+}
+function normalizeTrainInfo(t) {
+  if (!t || typeof t !== 'object') return null;
+  const out = {
+    kind: clip(t.kind, 10) || '特急',
+    nameJa: clip(t.nameJa, 40),
+    nameZh: clip(t.nameZh, 40),
+    nameEn: clip(t.nameEn, 40),
+    route: clip(t.route, 80),
+    depTime: clip(t.depTime, 10),
+    arrTime: clip(t.arrTime, 10),
+    livery: clip(t.livery, 240),
+    cars: clip(t.cars, 240),
+    seat: clip(t.seat, 160),
+    platform: clip(t.platform, 200),
+    note: clip(t.note, 300)
+  };
+  if (!out.nameJa && !out.nameZh) return null;
+  return out;
 }
 function normalizeTrip(data) {
   if (!data || typeof data !== 'object') throw new Error('檔案是空的');
@@ -935,8 +1043,8 @@ function detectKind(data) {
   return '';
 }
 function dataUrlToBlob(dataUrl) {
-  if (typeof dataUrl !== 'string' || dataUrl.length > 3000000) return null;
-  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=\s]+)$/.exec(dataUrl);
+  if (typeof dataUrl !== "string" || dataUrl.length > 24000000) return null;
+  const m = /^data:(image\/(?:jpeg|png|webp)|application\/pdf);base64,([A-Za-z0-9+/=\s]+)$/.exec(dataUrl);
   if (!m) return null;
   const bin = atob(m[2].replace(/\s/g, ''));
   const arr = new Uint8Array(bin.length);
@@ -1023,6 +1131,7 @@ async function applyBackup(data) {
     rateOverride: pub.rateOverride > 0 ? Number(pub.rateOverride) : null,
     dailyBudget: pub.dailyBudget > 0 ? Math.round(Number(pub.dailyBudget)) : null,
     mascotId: mid && photos[mid] ? mid : null,
+    preTripOpen: !!settings.preTripOpen,
     ...keep
   };
   await idbClear();
@@ -1049,6 +1158,7 @@ async function applyBackup(data) {
     const ids = (Array.isArray(v) ? v : []).map((x) => clip(x, 80)).filter((x) => have.has(x)).slice(0, MAX_NOTE_PICS);
     if (ids.length) notePics[String(k).slice(0, 90)] = ids;
   }
+  boardingPasses = normBoarding(state.boardingPasses, have);
   coupons = (Array.isArray(state.coupons) ? state.coupons : []).map((c) => normCoupon(c || {}, have)).slice(0, 200);
   shopList = (Array.isArray(state.shopList) ? state.shopList : []).map((it) => normItem(it || {}, have)).slice(0, 500);
   taxReceipts = (Array.isArray(state.taxReceipts) ? state.taxReceipts : []).map((e) => normTaxReceipt(e || {}, have)).slice(0, 300);
@@ -1081,11 +1191,11 @@ async function handleFile(file) {
   if (kind === 'days') { toast('這是分享出來的幾天，不是完整旅程檔。'); return; }
   if (!kind) { toast('認不出這個檔案。需要旅程檔或完整備份。'); return; }
   if (doc && kind === 'trip') {
-    const ok = await confirmSheet('匯入新的旅程檔會取代現在的行程。旅費、退稅收據、出國前清單勾選與自訂項目、吉祥物圖片和畫面鎖會留著。同一天編號的備註會盡量保留。', '取代行程');
+    const ok = await confirmSheet('匯入新的旅程檔會取代現在的行程。旅費、退稅收據、出國前清單勾選與自訂項目、吉祥物圖片、登機證和畫面鎖會留著。同一天編號的備註會盡量保留。', '取代行程');
     if (!ok) return;
   }
   if (doc && kind === 'backup') {
-    const ok = await confirmSheet('匯入完整備份會取代行程、備註與圖片、吉祥物圖片、優惠券、購物清單、旅費、退稅收據、出國前清單和出發清單勾選。畫面鎖維持這台手機現在的設定。', '匯入備份');
+    const ok = await confirmSheet('匯入完整備份會取代行程、備註與圖片、吉祥物圖片、優惠券、購物清單、旅費、退稅收據、出國前清單勾選。畫面鎖維持這台手機現在的設定。', '匯入備份');
     if (!ok) return;
   }
   ui.modal = { type: 'busy', label: '正在放進這台手機…' };
@@ -1126,7 +1236,7 @@ function fetchTimeout(url, ms) {
   const t = setTimeout(() => ctrl.abort(), ms);
   return fetch(url, { signal: ctrl.signal, referrerPolicy: 'no-referrer' }).finally(() => clearTimeout(t));
 }
-function buildMeteoUrl(lat, lon, timezone) {
+function buildMeteoUrl(lat, lon, timezone, models) {
   const p = new URLSearchParams();
   p.set('latitude', String(lat));
   p.set('longitude', String(lon));
@@ -1135,20 +1245,42 @@ function buildMeteoUrl(lat, lon, timezone) {
   p.set('timezone', timezone || 'UTC');
   p.set('forecast_days', '16');
   p.set('wind_speed_unit', 'kmh');
+  if (models) p.set('models', models);
   return 'https://api.open-meteo.com/v1/forecast?' + p.toString();
 }
 function numOrNull(v) { const n = Number(v); return Number.isFinite(n) ? n : null; }
+function meteoCol(obj, name, model) {
+  if (!obj) return null;
+  const suffixed = model ? obj[name + '_' + model] : null;
+  if (Array.isArray(suffixed)) return suffixed;
+  if (!model && Array.isArray(obj[name])) return obj[name];
+  return null;
+}
+// 氣象廳模型（jma_seamless）優先；它沒有的日子或欄位（例如降雨機率）用原本的 best_match 補。
 function parseMeteo(json) {
   const daily = {};
   const d = json.daily || {};
   const dates = d.time || [];
+  const jma = {};
+  const base = {};
+  for (const [k, name] of [['code', 'weather_code'], ['tmax', 'temperature_2m_max'], ['tmin', 'temperature_2m_min'], ['pop', 'precipitation_probability_max'], ['wind', 'wind_speed_10m_max']]) {
+    jma[k] = meteoCol(d, name, 'jma_seamless');
+    base[k] = meteoCol(d, name, 'best_match') || meteoCol(d, name, '');
+  }
+  const at = (arr, i) => (arr && arr[i] != null ? numOrNull(arr[i]) : null);
   for (let i = 0; i < dates.length; i += 1) {
+    const j = { tmin: at(jma.tmin, i), tmax: at(jma.tmax, i), pop: at(jma.pop, i), wind: at(jma.wind, i), code: at(jma.code, i) };
+    const b = { tmin: at(base.tmin, i), tmax: at(base.tmax, i), pop: at(base.pop, i), wind: at(base.wind, i), code: at(base.code, i) };
+    const jmaHasTemp = j.tmin != null || j.tmax != null;
+    const pick = (x, y) => (x != null ? x : y);
     daily[dates[i]] = {
-      tmin: numOrNull(d.temperature_2m_min && d.temperature_2m_min[i]),
-      tmax: numOrNull(d.temperature_2m_max && d.temperature_2m_max[i]),
-      pop: numOrNull(d.precipitation_probability_max && d.precipitation_probability_max[i]),
-      wind: numOrNull(d.wind_speed_10m_max && d.wind_speed_10m_max[i]),
-      code: numOrNull(d.weather_code && d.weather_code[i])
+      tmin: jmaHasTemp ? j.tmin : b.tmin,
+      tmax: jmaHasTemp ? j.tmax : b.tmax,
+      code: jmaHasTemp ? pick(j.code, b.code) : b.code,
+      wind: pick(j.wind, b.wind),
+      pop: pick(j.pop, b.pop),
+      model: jmaHasTemp ? 'jma' : ((b.tmin != null || b.tmax != null) ? 'best' : ''),
+      popFromBest: jmaHasTemp && j.pop == null && b.pop != null
     };
   }
   const c = json.current || {};
@@ -1178,6 +1310,13 @@ async function refreshWeather(manual) {
   const tz = doc.trip.timezone || 'UTC';
   const entries = Object.entries(doc.weather.locations);
   const results = await Promise.all(entries.map(async ([id, loc]) => {
+    try {
+      const res = await fetchTimeout(buildMeteoUrl(loc.lat, loc.lon, tz, 'jma_seamless,best_match'), 8000);
+      if (!res.ok) throw new Error('bad');
+      const parsed = parseMeteo(await res.json());
+      if (Object.values(parsed.daily).some((x) => x.tmin != null || x.tmax != null)) return [id, parsed];
+      throw new Error('empty');
+    } catch (e) { /* 氣象廳模型拿不到，改用原本的模型 */ }
     try {
       const res = await fetchTimeout(buildMeteoUrl(loc.lat, loc.lon, tz), 8000);
       if (!res.ok) throw new Error('bad');
@@ -1557,6 +1696,7 @@ function allPhotoIds() {
   coupons.forEach((c) => { if (c.imageId) s.add(c.imageId); if (c.codeId) s.add(c.codeId); });
   shopList.forEach((it) => (it.photoIds || []).forEach((id) => s.add(id)));
   taxReceipts.forEach((e) => { if (e.photoId) s.add(e.photoId); });
+  Object.values(boardingPasses).forEach((a) => (a || []).forEach((b) => { if (b && b.id) s.add(b.id); }));
   if (settings.mascotId) s.add(settings.mascotId);
   return [...s];
 }
@@ -1723,6 +1863,145 @@ function releaseModalUrls(m) {
 }
 function releaseWake() {
   if (wakeLock) { try { wakeLock.release(); } catch (e) {} wakeLock = null; }
+}
+
+// ===== boarding passes (local only: IndexedDB; in full backup, never in share-day) =====
+const MAX_BP = 8;
+const BP_PDF_MAX = 15 * 1024 * 1024;
+const BP_IMG = [2400, 0.88];
+function normBoarding(raw, have) {
+  const out = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [k, v] of Object.entries(raw)) {
+    if (!Array.isArray(v)) continue;
+    const list = [];
+    for (const b of v) {
+      const id = clip(b && b.id, 80);
+      if (!id || (have && !have.has(id))) continue;
+      list.push({ id, kind: b.kind === 'pdf' ? 'pdf' : 'image', name: clip(b.name, 80), addedAt: clip(b.addedAt, 40) });
+    }
+    if (list.length) out[clip(k, 40)] = list.slice(0, MAX_BP);
+  }
+  return out;
+}
+function bpList(actId) { return (boardingPasses[actId] || []).slice(); }
+function bpById(actId, id) { return (boardingPasses[actId] || []).find((b) => b.id === id) || null; }
+function isPdfFile(f) { return !!f && (f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '')); }
+async function addBoardingFiles(actId, files) {
+  if (!actId || !files.length) return;
+  const list = boardingPasses[actId] || (boardingPasses[actId] = []);
+  let added = 0; let failed = 0; let full = false;
+  toast('正在處理登機證…');
+  for (const f of files) {
+    if (list.length >= MAX_BP) { full = true; break; }
+    try {
+      let blob; let kind;
+      if (isPdfFile(f)) {
+        if (f.size > BP_PDF_MAX) throw new Error('big');
+        blob = new Blob([await f.arrayBuffer()], { type: 'application/pdf' });
+        kind = 'pdf';
+      } else {
+        const canvas = await fileToCanvas(f, BP_IMG[0]);
+        blob = await canvasBlob(canvas, BP_IMG[1]);
+        if (!blob) throw new Error('blob');
+        kind = 'image';
+      }
+      const id = uid('bp');
+      await idbPut(id, blob);
+      setPicBlob(id, blob);
+      list.push({ id, kind, name: clip(f.name || (kind === 'pdf' ? 'PDF' : '圖片'), 80), addedAt: new Date().toISOString() });
+      added += 1;
+    } catch (e) { failed += 1; }
+  }
+  if (!list.length) delete boardingPasses[actId];
+  save(); render();
+  toast(full ? '一個航班最多 ' + MAX_BP + ' 張登機證' : (failed ? '有 ' + failed + ' 個檔案讀不起來（圖片或 PDF，PDF 15MB 以內）' : '已加入 ' + added + ' 張登機證'));
+}
+function bpThumb(b, i) {
+  const inner = b.kind === 'pdf'
+    ? '<span class="bp-pdf"><b>PDF</b><small>' + esc(b.name || '登機證') + '</small></span>'
+    : picImg(b.id, 'picimg');
+  return '<div class="pic bp-thumb"><button type="button" class="picbtn big" data-act="bp-view" data-flight="' + esc(b.actId) + '" data-i="' + i + '" aria-label="全螢幕看登機證">' + inner + '</button>'
+    + '<button type="button" class="picx" data-act="bp-del" data-flight="' + esc(b.actId) + '" data-id="' + esc(b.id) + '" aria-label="刪除這張登機證">×</button></div>';
+}
+function renderFlightCard(a) {
+  const f = a.flight;
+  if (!f) return '';
+  const leg = (l, title) => '<div class="fl-leg"><span class="fl-t">' + esc(l.time || '—') + '</span><span class="fl-p">' + esc(l.place || '') + (l.code ? ' <b>' + esc(l.code) + '</b>' : '') + '</span>' + (l.tz ? '<span class="fl-tz">' + esc(l.tz) + '</span>' : '') + '<span class="fl-k">' + title + '</span></div>';
+  let html = '<div class="flight">';
+  html += '<div class="fl-head"><span class="badge fl-badge">✈ ' + esc(f.label || '航班') + '</span><b class="fl-code">' + esc(f.code) + '</b>' + (f.airline ? '<span class="fl-air">' + esc(f.airline) + '</span>' : '') + '</div>';
+  html += '<div class="fl-route">' + leg(f.dep, '起飛') + '<div class="fl-mid"><span>✈</span>' + (f.duration ? '<small>' + esc(f.duration) + '</small>' : '') + '</div>' + leg(f.arr, '抵達') + '</div>';
+  if (f.confirm) html += '<p class="note fl-confirm">' + esc(f.confirm) + '</p>';
+  if (f.boardingPass) html += renderBoarding(a.id);
+  html += '</div>';
+  return html;
+}
+function renderBoarding(actId) {
+  const list = bpList(actId).map((b) => ({ ...b, actId }));
+  let html = '<div class="bp"><p class="bp-title">🎫 登機證' + (list.length ? '（' + list.length + '）' : '') + '</p>';
+  if (list.length) html += '<div class="pics">' + list.map((b, i) => bpThumb(b, i)).join('') + '</div>';
+  html += '<div class="tools"><label class="btn' + (list.length ? '' : ' primary') + '">＋ 加入登機證（截圖／照片／PDF）<input type="file" accept="image/*,application/pdf,.pdf" multiple hidden data-file="boarding" data-flight="' + esc(actId) + '"></label></div>';
+  html += '<p class="hint">點縮圖會全螢幕白底放大，方便櫃台掃描。登機證只存在這台手機，會進完整備份，不會進「分享這天」。</p></div>';
+  return html;
+}
+async function deleteBoarding(actId, id) {
+  const prev = ui.modal && ui.modal.type === 'bpviewer' ? ui.modal : null;
+  const ok = await confirmSheet('刪掉這張登機證？', '刪除');
+  if (!ok) { if (prev) { ui.modal = prev; render(); } return; }
+  boardingPasses[actId] = (boardingPasses[actId] || []).filter((b) => b.id !== id);
+  if (!boardingPasses[actId].length) delete boardingPasses[actId];
+  await dropPic(id);
+  if (ui.modal && ui.modal.type === 'bpviewer') {
+    const left = bpList(actId).length;
+    ui.modal = left ? { ...ui.modal, i: Math.min(ui.modal.i, left - 1) } : null;
+  }
+  save(); render();
+}
+function openBoardingViewer(actId, i) {
+  if (!bpList(actId).length) return;
+  ui.modal = { type: 'bpviewer', actId, i: i || 0 };
+  if (navigator.wakeLock && navigator.wakeLock.request) {
+    navigator.wakeLock.request('screen').then((l) => { wakeLock = l; }).catch(() => {});
+  }
+  render();
+}
+function renderBoardingViewer(m) {
+  const list = bpList(m.actId);
+  if (!list.length) return '';
+  const i = Math.min(Math.max(0, m.i || 0), list.length - 1);
+  const b = list[i];
+  const url = photoUrls.get(b.id) || '';
+  let stage;
+  if (b.kind === 'pdf') {
+    stage = url
+      ? '<iframe class="bp-frame" title="登機證 PDF" src="' + esc(url) + '#toolbar=0&navpanes=0&view=Fit"></iframe><a class="btn bp-open" target="_blank" rel="noopener noreferrer" href="' + esc(url) + '">在新分頁打開 PDF</a>'
+      : '<p class="note">正在讀取 PDF…</p>';
+  } else {
+    stage = picImg(b.id, 'vimg');
+  }
+  let bar = '';
+  if (list.length > 1) bar += '<p class="vcount">' + (i + 1) + ' / ' + list.length + '</p><button type="button" class="btn" data-act="bp-step" data-d="-1">上一張</button><button type="button" class="btn" data-act="bp-step" data-d="1">下一張</button>';
+  bar += '<button type="button" class="btn danger" data-act="bp-del" data-flight="' + esc(m.actId) + '" data-id="' + esc(b.id) + '">刪除</button>';
+  bar += '<button type="button" class="btn primary" data-act="close-modal">關閉</button>';
+  return '<div class="viewer bright bpviewer" role="dialog" aria-label="登機證"><div class="vstage' + (b.kind === 'pdf' ? ' pdf' : '') + '">' + stage + '</div><div class="vbar">' + bar + '</div></div>';
+}
+function renderTrainCard(a) {
+  const t = a.train;
+  if (!t) return '';
+  let html = '<div class="train">';
+  html += '<div class="tr-head"><span class="badge tr-kind">' + esc(t.kind || '特急') + '</span><span class="tr-ja" lang="ja">' + esc(t.nameJa) + '</span></div>';
+  const zh = [t.nameZh, t.nameEn].filter(Boolean).join(' · ');
+  if (zh) html += '<p class="tr-zh">' + esc(zh) + '</p>';
+  if (t.route || t.depTime || t.arrTime) {
+    html += '<p class="tr-route">' + esc(t.route || '') + (t.depTime || t.arrTime ? '　<b>' + esc(t.depTime || '') + ' → ' + esc(t.arrTime || '') + '</b>' : '') + '</p>';
+  }
+  const rows = [['外觀', t.livery], ['車廂', t.cars], ['座位', t.seat], ['月台', t.platform]];
+  html += '<dl class="tr-dl">';
+  for (const [k, v] of rows) if (v) html += '<div><dt>' + k + '</dt><dd>' + esc(v) + '</dd></div>';
+  html += '</dl>';
+  if (t.note) html += '<p class="note">' + esc(t.note) + '</p>';
+  html += '</div>';
+  return html;
 }
 
 // ===== coupons =====
@@ -2074,7 +2353,11 @@ function normalizeTaxRefund(raw) {
     thresholdNote: clip(s && s.thresholdNote, 360),
     notes: clip(s && s.notes, 600),
     map: safeUrl(s && s.map) || mapsSearchUrl(s && s.name, s && s.mall),
-    links: (Array.isArray(s && s.links) ? s.links : []).map(linkOf).filter(Boolean).slice(0, 5)
+    links: (Array.isArray(s && s.links) ? s.links : []).map(linkOf).filter(Boolean).slice(0, 5),
+    mine: !!(s && s.mine),
+    steps: (Array.isArray(s && s.steps) ? s.steps : []).map((x) => clip(x, 240)).filter(Boolean).slice(0, 6),
+    need: clip(s && s.need, 160),
+    verified: clip(s && s.verified, 200)
   })).filter((s) => s.name);
   const ap = raw.airport && typeof raw.airport === 'object' ? raw.airport : null;
   const airport = ap ? {
@@ -2094,7 +2377,8 @@ function normalizeTaxRefund(raw) {
     title: clip(raw.title, 40),
     updated: clip(raw.updated, 20),
     intro: clip(raw.intro, 600),
-    airport, platforms, stores, checklist
+    airport, platforms, stores, checklist,
+    storeSummary: clip(raw.storeSummary, 900)
   };
   if (!out.title && !stores.length && !airport && !platforms.length && !checklist.length && !out.intro) return null;
   return out;
@@ -2228,16 +2512,24 @@ function renderTaxStores() {
   for (const a of areas) html += '<button type="button" class="chip' + (filter === a ? ' on' : '') + '" data-act="tax-area" data-area="' + esc(a) + '">' + esc(a) + '</button>';
   html += '</div>';
   const shown = stores.filter((s) => !filter || s.area === filter);
+  if (!filter && info && info.storeSummary) {
+    html += '<section class="card taped alt storesum"><p class="eyebrow">WHICH REFUND PLATFORM</p><h2>我要去的店用哪個退稅平台</h2>';
+    html += info.storeSummary.split('\n').filter(Boolean).map((l) => '<p class="note">' + esc(l) + '</p>').join('');
+    html += '</section>';
+  }
   for (const s of shown) {
     const plat = taxPlatform(s.platformId);
     const badge = s.taxFree === 'yes' ? 'hot' : (s.taxFree === 'no' ? 'danger' : '');
-    html += '<section class="card store"><div class="row"><div class="grow"><h2>' + esc(s.name) + '</h2>';
+    html += '<section class="card store' + (s.mine ? ' mine' : '') + '"><div class="row"><div class="grow">' + (s.mine ? '<p class="eyebrow mine-tag">★ 我想去的店</p>' : '') + '<h2>' + esc(s.name) + '</h2>';
     html += '<p class="meta">' + esc([s.mall, s.area, s.dayHint].filter(Boolean).join(' · ')) + '</p></div>';
     html += '<span class="badge' + (badge ? ' ' + badge : '') + '">' + esc(tfLabel(s.taxFree)) + '</span></div>';
     if (s.counter) html += '<p><b>櫃台</b>　' + esc(s.counter) + '</p>';
     if (s.combine) html += '<p><b>合併收據</b>　' + esc(s.combine) + '</p>';
     if (plat) html += '<p><b>退稅方式</b>　' + esc(plat.name) + '（' + esc(kindLabel(plat.kind)) + '）</p>';
+    if (s.need) html += '<p><b>要準備的平台</b>　' + esc(s.need) + '</p>';
+    if (s.steps && s.steps.length) html += '<ol class="steps">' + s.steps.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ol>';
     if (s.platformNote) html += '<p class="note">' + esc(s.platformNote) + '</p>';
+    if (s.verified) html += '<p class="hint">查證：' + esc(s.verified) + '</p>';
     if (s.fee) html += '<p class="note">手續費：' + esc(s.fee) + '</p>';
     if (s.thresholdNote) html += '<p class="note">' + esc(s.thresholdNote) + '</p>';
     if (s.notes) html += '<p class="note">' + esc(s.notes) + '</p>';
@@ -2281,30 +2573,29 @@ function renderTaxReceipts() {
   }
   return html;
 }
-function renderTaxChecks() {
+function renderTaxChecks(inFlow) {
   const items = taxChecklistItems();
   const n = items.filter((c) => taxChecks[c.id]).length;
-  let html = '<section class="card taped"><h2>出發當天清單</h2><p class="hint">已勾 ' + n + ' / ' + items.length + '。勾選只存在這台手機。</p>';
+  let html = '<section class="card taped"><h2>機場退稅確認</h2><p class="hint">已勾 ' + n + ' / ' + items.length + '。勾選只存在這台手機。</p>';
   for (const c of items) {
     html += '<label class="ck"><input type="checkbox" data-change="tax-check" data-id="' + esc(c.id) + '"' + (taxChecks[c.id] ? ' checked' : '') + '><span>' + esc(c.text) + '</span></label>';
   }
-  html += '</section>' + renderTaxAirport();
+  html += '</section>' + (inFlow ? '' : renderTaxAirport());
   return html;
 }
 function renderTax() {
   if (ui.tab !== 'tax') return '';
-  const sub = ['flow', 'stores', 'receipts', 'check'].includes(ui.taxSub) ? ui.taxSub : 'flow';
+  const sub = ['flow', 'stores', 'receipts'].includes(ui.taxSub) ? ui.taxSub : 'flow';
   const info = taxInfo();
   const title = (info && info.title) || '退稅';
   let html = pageHead('TAX REFUND', title, 'cheer');
   if (info && info.updated) html += '<p class="hint">資料更新日期：' + esc(info.updated) + '</p>';
   html += '<div class="chips" style="margin-top:6px">';
-  const subs = [['flow', '流程'], ['stores', '店家'], ['receipts', '收據'], ['check', '出發清單']];
+  const subs = [['flow', '流程'], ['stores', '店家'], ['receipts', '收據']];
   for (const [id, lab] of subs) html += '<button type="button" class="chip' + (sub === id ? ' on' : '') + '" data-act="tax-sub" data-sub="' + id + '">' + lab + '</button>';
   html += '</div>';
   if (sub === 'stores') html += renderTaxStores();
   else if (sub === 'receipts') html += renderTaxReceipts();
-  else if (sub === 'check') html += renderTaxChecks();
   else html += renderTaxFlow();
   return html;
 }
@@ -2526,7 +2817,7 @@ function exportCsv() {
   download(safeName(doc.trip.title) + '-expenses.csv', new Blob([csv], { type: 'text/csv;charset=utf-8' }));
 }
 async function exportBackup() {
-  const ok = await confirmSheet('這個檔包含行程、我的備註（含圖片）、吉祥物圖片、優惠券、購物清單、旅費、退稅收據、出國前清單和出發清單勾選。只留給自己，不要傳到群組。畫面鎖密碼不會放進去。', '仍然匯出');
+  const ok = await confirmSheet('這個檔包含行程、我的備註（含圖片）、吉祥物圖片、優惠券、購物清單、旅費、退稅收據、出國前清單勾選。只留給自己，不要傳到群組。畫面鎖密碼不會放進去。', '仍然匯出');
   if (!ok) return;
   const photos = {};
   for (const pid of allPhotoIds()) {
@@ -2540,7 +2831,7 @@ async function exportBackup() {
     version: 1,
     savedAt: new Date().toISOString(),
     state: {
-      doc, pristine, expenses, notePics, coupons, shopList, taxReceipts, taxChecks, preTripChecks, preTripCustom, preTripHidden, preTripEdits,
+      doc, pristine, expenses, notePics, boardingPasses, coupons, shopList, taxReceipts, taxChecks, preTripChecks, preTripCustom, preTripHidden, preTripEdits,
       settings: { rateOverride: settings.rateOverride, dailyBudget: settings.dailyBudget, mascotId: settings.mascotId || null },
       weatherCache, rateCache
     },
@@ -2579,6 +2870,10 @@ function openActivityForm(dayId, activityId) {
   }
   render();
 }
+function keepRideInfo(prev, next) {
+  if (prev && prev.flight) next.flight = prev.flight;
+  if (prev && prev.train) next.train = prev.train;
+}
 function saveActivity() {
   const modal = ui.modal;
   if (!modal || modal.type !== 'activity') return;
@@ -2603,13 +2898,14 @@ function saveActivity() {
     const i = target.activities.findIndex((a) => a.id === modal.activityId);
     if (i >= 0) {
       act.syncMeeting = !!target.activities[i].syncMeeting;
+      keepRideInfo(target.activities[i], act);
       target.activities[i] = act;
     }
   } else {
     if (modal.activityId) {
       const old = dayById(modal.dayId);
       const i = old ? old.activities.findIndex((a) => a.id === modal.activityId) : -1;
-      if (i >= 0) old.activities.splice(i, 1);
+      if (i >= 0) { keepRideInfo(old.activities[i], act); old.activities.splice(i, 1); }
     }
     insertActivity(target, act);
   }
@@ -2632,6 +2928,8 @@ async function deleteActivity() {
   if (day) day.activities = day.activities.filter((a) => a.id !== modal.activityId);
   for (const pid of notePics['a:' + modal.activityId] || []) await dropPic(pid);
   delete notePics['a:' + modal.activityId];
+  for (const b of boardingPasses[modal.activityId] || []) await dropPic(b.id);
+  delete boardingPasses[modal.activityId];
   ui.modal = null;
   save();
   render();
@@ -2774,13 +3072,13 @@ async function restoreDefault() {
   save(); render(); toast('行程已回到匯入時的內容');
 }
 async function clearAll() {
-  const ok = await confirmSheet('會刪掉這台手機上的行程、備註與圖片、吉祥物圖片、優惠券、購物清單、旅費、退稅收據、出國前清單、出發清單勾選、匯率設定和畫面鎖。刪了就回不來，除非你另外存了備份。', '永久刪除');
+  const ok = await confirmSheet('會刪掉這台手機上的行程、備註與圖片、吉祥物圖片、優惠券、購物清單、旅費、退稅收據、出國前清單勾選、匯率設定和畫面鎖。刪了就回不來，除非你另外存了備份。', '永久刪除');
   if (!ok) return;
   try { await idbClear(); } catch (e) {}
   try { localStorage.removeItem(KEY); } catch (e) {}
   photoUrls.forEach((u) => URL.revokeObjectURL(u));
   photoUrls.clear();
-  doc = null; pristine = null; expenses = []; notePics = {}; coupons = []; shopList = []; taxReceipts = []; taxChecks = {}; preTripChecks = {}; preTripCustom = []; preTripHidden = []; preTripEdits = {};
+  doc = null; pristine = null; expenses = []; notePics = {}; boardingPasses = {}; coupons = []; shopList = []; taxReceipts = []; taxChecks = {}; preTripChecks = {}; preTripCustom = []; preTripHidden = []; preTripEdits = {};
   settings = defaultSettings();
   weatherCache = null; rateCache = null;
   live = { locations: {}, loading: false, failed: 0, rateError: false };
@@ -2810,7 +3108,7 @@ function renderLock() {
 function renderHeader() {
   const name = doc.trip.handbookTitle || doc.trip.title || '旅手帳';
   const pill = doc.trip.placeLabel ? '<div class="pill">' + esc(doc.trip.placeLabel) + '</div>' : '';
-  const plus = ui.tab === 'settings' ? '' : '<button type="button" class="iconbtn" data-act="header-add" aria-label="' + (ui.tab === 'outfit' ? '更新天氣' : '新增') + '">＋</button>';
+  const plus = ui.tab === 'settings' ? '' : '<button type="button" class="iconbtn" data-act="header-add" aria-label="新增">＋</button>';
   return '<header class="top">' + bear('face', 40) + '<div class="brandwrap"><div class="brand">' + esc(name) + '<small>只存在這台手機</small></div></div>' + pill + plus + '</header>';
 }
 function renderNav() {
@@ -2906,12 +3204,19 @@ function renderPreTrip() {
   const st = preTripStats();
   const pct = st.total ? Math.round(st.done * 100 / st.total) : 0;
   const only = !!ui.preTripOpenOnly;
-  let html = '<section class="card taped pretrip" id="pretrip">';
-  html += '<p class="eyebrow">BEFORE DEPARTURE</p>';
-  html += '<h2>' + esc(src.title || '出國前確認清單') + '</h2>';
-  html += '<p class="meta">' + esc(preTripWhen()) + ' · 已勾 ' + st.done + ' / ' + st.total + '</p>';
+  const expanded = !!settings.preTripOpen;
+  let html = '<section class="card taped pretrip' + (expanded ? '' : ' collapsed') + '" id="pretrip">';
+  html += '<button type="button" class="pre-toggle" data-act="pretrip-toggle" aria-expanded="' + (expanded ? 'true' : 'false') + '" aria-controls="pretrip-body">';
+  html += '<span class="grow"><span class="eyebrow">BEFORE DEPARTURE</span><span class="pre-title">' + esc(src.title || '出國前確認清單') + '</span>';
+  html += '<span class="meta">' + esc(preTripWhen()) + ' · 已勾 <b>' + st.done + ' / ' + st.total + '</b></span></span>';
+  html += '<span class="pre-chev" aria-hidden="true">' + (expanded ? '收合 ▲' : '展開 ▼') + '</span></button>';
   html += '<div class="prebar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><span style="width:' + pct + '%"></span></div>';
-  html += '<p class="hint">勾選和你自己加的項目只存在這台手機。12/18 機場退稅請看「退稅」分頁的出發清單。</p>';
+  if (!expanded) {
+    html += '</section>';
+    return html;
+  }
+  html += '<div id="pretrip-body">';
+  html += '<p class="hint">勾選和你自己加的項目只存在這台手機。12/18 機場退稅流程請看「退稅」分頁的流程與機場說明。</p>';
   html += '<div class="tools"><button type="button" class="btn primary" data-act="pretrip-add">新增項目</button>';
   html += '<label class="checkline"><input type="checkbox" data-change="pretrip-open-only"' + (only ? ' checked' : '') + '>只看還沒勾的</label></div>';
   if (!groups.length) {
@@ -2933,7 +3238,7 @@ function renderPreTrip() {
     }
     html += '</div>';
   }
-  html += '</section>';
+  html += '</div></section>';
   return html;
 }
 function findPreTripItem(id) {
@@ -3065,6 +3370,40 @@ function renderOverview() {
   if (doc.trip.footnote) html += '<p class="hint">' + esc(doc.trip.footnote) + '</p>';
   return html;
 }
+function renderDayWeather(day) {
+  const w = resolveDayWeather(day);
+  let html = '<div class="daywx" data-daywx="' + esc(day.id) + '">';
+  if (!w) {
+    html += '<p class="note">這天沒有指定天氣地點。</p></div>';
+    return html;
+  }
+  const vis = weatherVisual(w.code);
+  const loading = live.loading && w.source !== 'live';
+  html += '<div class="daywx-main"><span class="daywx-ico" aria-hidden="true">' + (w.source === 'none' ? '🌡️' : vis[1]) + '</span><div class="grow">';
+  html += '<p class="daywx-top"><b>' + esc(w.name || '') + '</b>' + (w.source === 'none' ? '' : ' · ' + esc(w.source === 'climate' ? '氣候平均參考' : vis[0])) + '</p>';
+  if (w.source === 'none') {
+    html += '<p class="daywx-temp">' + (loading ? '正在看天氣…' : '沒有這天的預報') + '</p>';
+  } else {
+    html += '<p class="daywx-temp"><b>' + tnum(w.tmin) + '–' + tnum(w.tmax) + '°</b><span>降雨 ' + (w.pop == null ? '—' : tnum(w.pop) + '%') + ' · 風 ' + (w.wind == null ? '—' : tnum(w.wind) + ' km/h') + '</span></p>';
+  }
+  html += '</div><button type="button" class="btn daywx-refresh" data-act="refresh-weather" aria-label="更新天氣">' + (live.loading ? '…' : '↻') + '</button></div>';
+  const advice = advise(day, w);
+  if (advice.tips.length) html += '<p class="daywx-tips">👕 ' + esc(advice.tips.join('、')) + '</p>';
+  let src;
+  const stamp = w.at && doc ? formatStamp(w.at, doc.trip.timezone) : '';
+  const modelLab = w.model === 'jma' ? '資料：氣象廳模型' : (w.model === 'best' ? '資料：Open-Meteo 一般模型' : '');
+  if (w.source === 'live') src = '即時預報' + (modelLab ? ' · ' + modelLab : '') + (stamp ? ' · ' + stamp : '');
+  else if (w.source === 'cache') src = '上次存的預報' + (modelLab ? ' · ' + modelLab : '') + (stamp ? ' · ' + stamp : '') + (live.failed ? ' · 目前連不上' : '');
+  else if (w.source === 'climate') src = '還沒有這天的即時預報（氣象廳模型約 10 天內、一般模型約 16 天內才有；離線時也會這樣顯示），先用旅程檔的氣候平均參考';
+  else src = '沒有天氣資料';
+  if ((w.source === 'live' || w.source === 'cache') && w.model === 'jma' && w.popFromBest) src += ' · 降雨機率來自一般模型';
+  html += '<p class="hint">' + esc(src) + '</p>';
+  html += '<div class="daywx-links"><span>更多預報</span>'
+    + '<a class="btn" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" href="https://tenki.jp/forecast/9/46/8610/43100/">tenki.jp ↗</a>'
+    + '<a class="btn" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" href="https://www.jma.go.jp/bosai/forecast/#area_type=offices&amp;area_code=430000">氣象廳 ↗</a></div>';
+  html += '</div>';
+  return html;
+}
 function renderNowCard() {
   const w = resolveCurrent();
   let body = '';
@@ -3099,6 +3438,7 @@ function renderDays() {
     html += '<div class="daynum"><b>' + String(index + 1).padStart(2, '0') + '</b><span>週' + weekday(day.date) + '</span></div>';
     html += '<div class="grow"><p class="eyebrow">' + esc(formatShort(day.date)) + (day.area ? ' · ' + esc(day.area) : '') + '</p><h3>' + esc(day.title || '未命名') + '</h3></div>';
     html += '<button type="button" class="btn" data-act="jump-day" data-id="' + esc(day.id) + '">' + (open ? '收合' : '展開') + '</button></div>';
+    html += renderDayWeather(day);
     if (day.status === 'pending') html += '<p style="margin-top:8px"><span class="badge">待訂</span></p>';
     if (day.status === 'booked') html += '<p style="margin-top:8px"><span class="badge ok">已訂</span></p>';
     if (open) {
@@ -3119,6 +3459,8 @@ function renderDays() {
         const href = mapsSearchUrl(a.place, a.address);
         html += '<div class="act"><div class="bubble" style="background:' + cat.color + '">' + icon(cat.icon) + '</div><div><p class="time">' + esc(a.time || '—') + ' · ' + esc(cat.label) + '</p><h3>' + esc(a.title || '未命名') + '</h3>';
         if (a.note) html += '<p class="note">' + esc(a.note) + '</p>';
+        if (a.flight) html += renderFlightCard(a);
+        if (a.train) html += renderTrainCard(a);
         html += picStrip('a:' + a.id, true);
         if (a.place || a.address) html += '<p class="addr">' + esc([a.place, a.address].filter(Boolean).join(' ')) + '</p>';
         if (a.warn) html += '<div class="warn">' + esc(a.warn) + '</div>';
@@ -3231,34 +3573,6 @@ function rateLabel(rate) {
   const when = rate.at && doc ? ' · ' + formatStamp(rate.at, doc.trip.timezone) : '';
   return name + when + ' · 100 日圓 ≈ NT$' + hundred;
 }
-function renderOutfit() {
-  let html = '<p class="eyebrow">OUTFIT</p><h1><span class="mark">天氣穿搭</span></h1>';
-  const cold = doc.days.some((d) => { const w = resolveDayWeather(d); return w && w.tmin != null && w.tmin <= 5; });
-  html += '<div class="catline">' + bear('cheer', 64) + '<p>' + (cold ? '小熊說：戴毛帽！' : '這頁給天氣。') + '</p></div>';
-  html += '<button type="button" class="btn" data-act="refresh-weather">更新天氣</button>';
-  if (live.loading) html += '<p class="hint">正在看天氣…</p>';
-  if (!doc.weather || !doc.weather.locations || !Object.keys(doc.weather.locations).length) {
-    html += '<section class="card"><p>這份旅程檔沒有天氣地點。仍可以洋蔥式穿搭：發熱衣、薄毛衣、防風外套。</p></section>';
-    return html;
-  }
-  for (const day of doc.days) {
-    const w = resolveDayWeather(day);
-    html += '<section class="card"><p class="eyebrow">' + esc(formatShort(day.date)) + (w && w.name ? ' · ' + esc(w.name) : '') + '</p><h2>' + esc(day.title || '') + '</h2>';
-    if (!w) { html += '<p class="note">這天沒有指定天氣地點。</p></section>'; continue; }
-    if (w.source === 'none') html += '<p class="note">沒有這天的預報，旅程檔也沒有氣候參考。</p>';
-    else {
-      const vis = weatherVisual(w.code);
-      html += '<p class="wx-temp" style="font-size:42px">' + tnum(w.tmin) + '–' + tnum(w.tmax) + '°</p>';
-      html += '<p><b>' + vis[1] + ' ' + esc(vis[0]) + '</b> · 降雨 ' + (w.pop == null ? '—' : tnum(w.pop) + '%') + ' · 風 ' + (w.wind == null ? '—' : tnum(w.wind) + ' km/h') + '</p>';
-    }
-    const advice = advise(day, w || {});
-    html += '<div class="tools">' + advice.tips.map((t) => '<span class="badge">' + esc(t) + '</span>').join('') + '</div>';
-    html += advice.notes.map((n) => '<p class="note">' + esc(n) + '</p>').join('');
-    html += '<p class="hint">' + esc(sourceLabel(w.source, w.at)) + '</p>';
-    html += '<button type="button" class="btn" data-act="goto-day" data-id="' + esc(day.id) + '">看這天的行程</button></section>';
-  }
-  return html;
-}
 function renderSettings() {
   const rate = currentRate();
   let html = pageHead('SETTINGS', '設定', 'sleep');
@@ -3278,7 +3592,7 @@ function renderSettings() {
   html += '<section class="card"><h2>吉祥物圖片</h2><div class="row" style="align-items:center">' + bear('face', 72) + '<div class="grow"><p class="note">預設是手帳裡的小熊。也可以換成你手機裡的圖，只存在這台手機，不會上傳，也不會進「分享這天」。</p></div></div><div class="stack" style="margin-top:10px"><label class="btn primary block">換成我的圖<input type="file" accept="image/*" hidden data-file="mascot"></label>';
   if (settings.mascotId) html += '<button type="button" class="btn block" data-act="mascot-reset">恢復預設小熊</button>';
   html += '</div></section>';
-  html += '<section class="card"><h2>備份</h2><div class="warn">完整備份包含行程、我的備註（含圖片）、吉祥物圖片、優惠券、購物清單、旅費、退稅收據、出國前清單和出發清單勾選。只留給自己。</div><div class="stack"><button type="button" class="btn primary" data-act="export-backup">匯出完整備份</button><label class="btn">匯入備份或旅程檔<input type="file" accept="application/json,.json" hidden data-file="import"></label><button type="button" class="btn" data-act="export-csv">匯出旅費 CSV</button></div></section>';
+  html += '<section class="card"><h2>備份</h2><div class="warn">完整備份包含行程、我的備註（含圖片）、吉祥物圖片、優惠券、購物清單、旅費、退稅收據、出國前清單勾選和登機證。只留給自己。</div><div class="stack"><button type="button" class="btn primary" data-act="export-backup">匯出完整備份</button><label class="btn">匯入備份或旅程檔<input type="file" accept="application/json,.json" hidden data-file="import"></label><button type="button" class="btn" data-act="export-csv">匯出旅費 CSV</button></div></section>';
   html += '<section class="card"><h2>行程</h2><div class="stack"><button type="button" class="btn" data-act="restore">還原預設行程</button></div><p class="hint">回到這次匯入檔的活動、集合資訊和訂位狀態。備註和旅費留著。</p></section>';
   html += '<section class="card"><h2>這台手機</h2><p class="note">吉祥物圖片、備註圖片、優惠券、購物清單的照片都壓縮後只存在這台手機，不會上傳。會連線的只有三件事：天氣（只送經緯度和預報參數）、日圓匯率，以及你按下收據辨識時才載入的辨識程式。沒有帳號，沒有統計。</p><p class="note">不加 service worker。頁面要先開過一次；行程存在這台手機。清除瀏覽器資料會一併刪掉。</p><button type="button" class="btn danger block" data-act="clear-all">清除本機所有資料</button></section>';
   return html;
@@ -3345,6 +3659,7 @@ function renderModal() {
     body += '<button type="button" class="btn" data-act="close-modal">取消</button></div></form>';
     return shell(body, true);
   }
+  if (m.type === 'bpviewer') return renderBoardingViewer(m);
   if (m.type === 'viewer') {
     const ids = picsFor(m.ctx);
     if (!ids.length) return '';
@@ -3416,7 +3731,6 @@ function renderApp() {
   if (tab.id === 'overview') body = renderOverview();
   else if (tab.id === 'days') body = renderDays();
   else if (tab.id === 'money') body = renderMoney();
-  else if (tab.id === 'outfit') body = renderOutfit();
   else if (tab.id === 'shop') body = renderShop();
   else if (tab.id === 'tax') body = renderTax();
   else body = renderSettings();
@@ -3428,7 +3742,7 @@ function closeModal(cancel) {
   const isConfirm = modal && modal.type === 'confirm';
   if (modal && modal.ownPreview && modal.previewUrl) URL.revokeObjectURL(modal.previewUrl);
   releaseModalUrls(modal);
-  if (modal && modal.type === 'viewer') releaseWake();
+  if (modal && (modal.type === 'viewer' || modal.type === 'bpviewer')) releaseWake();
   ui.ocrToken = null;
   ui.modal = null;
   render();
@@ -3544,7 +3858,6 @@ function onClick(e) {
   if (act === 'tab') { ui.tab = btn.dataset.tab; if (ui.tab !== 'days') ui.selectMode = false; render(); return; }
   if (act === 'header-add') {
     if (ui.tab === 'money') openExpenseForm();
-    else if (ui.tab === 'outfit') refreshWeather(true);
     else if (ui.tab === 'shop') { if (ui.shopTab === 'items') openItemForm(); else openCouponForm(); }
     else if (ui.tab === 'tax') { openTaxReceiptForm(); }
     else openActivityForm(ui.openDay || pickOpenDay());
@@ -3586,7 +3899,7 @@ function onClick(e) {
   if (act === 'share-text') { shareText(shareTextOf(currentShareIds(), currentIncludeNotes())); return; }
   if (act === 'share-json') { exportDaysJson(currentShareIds(), currentIncludeNotes()); return; }
   if (act === 'shop-sub') { ui.shopTab = btn.dataset.sub === 'items' ? 'items' : 'coupons'; render(); return; }
-  if (act === 'tax-sub') { ui.taxSub = ['flow','stores','receipts','check'].includes(btn.dataset.sub) ? btn.dataset.sub : 'flow'; render(); return; }
+  if (act === 'tax-sub') { ui.taxSub = ['flow','stores','receipts'].includes(btn.dataset.sub) ? btn.dataset.sub : 'flow'; render(); return; }
   if (act === 'tax-area') { ui.taxArea = btn.dataset.area || ''; render(); return; }
   if (act === 'add-tax-rx') { openTaxReceiptForm(); return; }
   if (act === 'pretrip-add') { openPreTripForm(); return; }
@@ -3611,6 +3924,17 @@ function onClick(e) {
     render(); return;
   }
   if (act === 'viewer-del') { viewerDelete(); return; }
+  if (act === 'bp-view') { openBoardingViewer(btn.dataset.flight, Number(btn.dataset.i) || 0); return; }
+  if (act === 'bp-del') { deleteBoarding(btn.dataset.flight, btn.dataset.id); return; }
+  if (act === 'bp-step' && ui.modal && ui.modal.type === 'bpviewer') {
+    const n = bpList(ui.modal.actId).length;
+    if (n) ui.modal.i = (ui.modal.i + Number(btn.dataset.d) + n) % n;
+    render(); return;
+  }
+  if (act === 'pretrip-toggle') {
+    settings.preTripOpen = !settings.preTripOpen;
+    save(); render(); return;
+  }
   if (act === 'share-list') { const t = shoppingText(); if (!t) toast('沒有待買的商品'); else shareText(t); return; }
   if (act === 'add-expense') { openExpenseForm(); return; }
   if (act === 'edit-expense') { openExpenseForm(btn.dataset.id); return; }
@@ -3690,6 +4014,7 @@ function onChange(e) {
     const ctx = t.dataset.ctx || '';
     t.value = '';
     if (t.dataset.file === 'note-pics') { addNotePics(ctx, files); return; }
+    if (t.dataset.file === 'boarding') { addBoardingFiles(t.dataset.flight, files); return; }
     if (t.dataset.file === 'item-photos') { addItemPhotos(files); return; }
     if (t.dataset.file === 'coupon-img') { setSlot('img', file); return; }
     if (t.dataset.file === 'coupon-code') { setSlot('code', file); return; }
