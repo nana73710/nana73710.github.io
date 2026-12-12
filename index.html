@@ -422,6 +422,38 @@
   .daywx-links span { font-size: 12px; font-weight: 800; color: var(--muted); }
   .daywx-links .btn { padding: 5px 10px; font-size: 13px; border-radius: 999px; min-height: 32px; }
 
+
+  /* v7: credit-card reward caps */
+  .ccard { border: 2px solid var(--ink); border-radius: 14px; padding: 8px 10px; margin-top: 8px; background: #fffdf8; }
+  .ccard-head { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: transparent; padding: 0; text-align: left; min-height: 40px; }
+  .ccard-head .grow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; min-width: 0; }
+  .ccard-head small { font-size: 12px; color: var(--muted); font-weight: 700; }
+  .ccard-head .crole::before { content: '· '; }
+  .cbadge { background: #f6d4d0; }
+  .cchev { font-size: 12px; color: var(--muted); }
+  .ctrack { margin-top: 6px; }
+  .ctrack-lab { font-size: 13px; font-weight: 800; }
+  .ctrack-lab small { font-weight: 700; color: var(--muted); }
+  .cbar { height: 12px; border: 1.5px solid var(--ink); border-radius: 99px; overflow: hidden; background: #fff; margin-top: 3px; }
+  .cbar > span { display: block; height: 100%; background: #6fbf8a; }
+  .cbar.warn > span { background: #f0b43c; }
+  .cbar.over > span { background: #e05a4f; }
+  .ctrack-num { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; font-size: 14px; margin-top: 2px; }
+  .ctrack-num span { color: var(--muted); font-weight: 700; }
+  .ccard-body { margin-top: 8px; padding-top: 6px; border-top: 1px dashed #c9bfae; }
+  .ccard-body .field { margin-top: 6px; }
+  .cflag { display: flex; margin-top: 6px; }
+  .ccards-toggle { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: transparent; padding: 0; text-align: left; min-height: 40px; }
+  .ccards-toggle .grow { display: flex; flex-direction: column; min-width: 0; }
+  .ccards.collapsed .ccards-toggle { margin-bottom: 0; }
+  .cdot { flex: 0 0 12px; width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--ink); background: #6fbf8a; }
+  .cdot.warn { background: #f0b43c; }
+  .cdot.over { background: #e05a4f; }
+  .csum { flex-basis: 100%; font-size: 13px; font-weight: 800; color: #2f7d4f; }
+  .csum.warn { color: #a86f00; }
+  .csum.over { color: #c0392b; }
+  .cbar.mini { height: 6px; margin: 4px 0 0 20px; }
+
   @media (max-width: 360px) {
     .donut-wrap { grid-template-columns: 1fr; justify-items: center; }
     .stats { grid-template-columns: repeat(2, 1fr); }
@@ -481,6 +513,290 @@ let preTripCustom = [];
 let preTripHidden = [];
 let preTripEdits = {};
 let boardingPasses = {};
+// ===== credit-card reward caps (v7) =====
+let cardSettings = {};
+
+const CARD_FALLBACK_RATE = 0.207;
+function cardRate() { const r = currentRate().value; return r && r > 0 ? r : CARD_FALLBACK_RATE; }
+function normalizeCards(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const c of raw.slice(0, 12)) {
+    if (!c || typeof c !== 'object') continue;
+    const id = clip(c.id, 40);
+    if (!id || out.some((x) => x.id === id)) continue;
+    const plans = (Array.isArray(c.plans) ? c.plans : []).slice(0, 6).map((p) => ({
+      id: clip(p && p.id, 20), name: clip(p && p.name, 20), rate: clip(p && p.rate, 20),
+      capTWD: Number(p && p.capTWD) > 0 ? Math.round(Number(p.capTWD)) : null, note: clip(p && p.note, 120)
+    })).filter((p) => p.id);
+    const trackers = (Array.isArray(c.trackers) ? c.trackers : []).slice(0, 4).map((t) => ({
+      id: clip(t && t.id, 20),
+      label: clip(t && t.label, 40),
+      unit: t && t.unit === 'TWD' ? 'TWD' : 'JPY',
+      cap: Number(t && t.cap) > 0 ? Number(t.cap) : null,
+      capFromPlan: !!(t && t.capFromPlan),
+      period: t && t.period === 'billing' ? 'billing' : 'trip',
+      toggle: clip(t && t.toggle, 20),
+      toggleLabel: clip(t && t.toggleLabel, 20),
+      qualify: Number(t && t.qualify) > 0 ? Number(t.qualify) : null,
+      stores: (Array.isArray(t && t.stores) ? t.stores : []).map((s) => clip(s, 30)).filter(Boolean).slice(0, 12),
+      note: clip(t && t.note, 300)
+    })).filter((t) => t.id);
+    out.push({
+      id, name: clip(c.name, 40) || '信用卡', network: clip(c.network, 16), role: clip(c.role, 30),
+      badge: clip(c.badge, 20), noCapText: clip(c.noCapText, 30), nextCard: clip(c.nextCard, 40),
+      defaultPlan: clip(c.defaultPlan, 20), plans, trackers,
+      notes: (Array.isArray(c.notes) ? c.notes : []).map((n) => clip(n, 300)).filter(Boolean).slice(0, 8)
+    });
+  }
+  return out;
+}
+function normCardOpen(raw) {
+  const out = {};
+  if (raw && typeof raw === 'object') for (const [k, v] of Object.entries(raw)) if (v) out[clip(k, 40)] = true;
+  return out;
+}
+function cardList() { return (doc && Array.isArray(doc.cards)) ? doc.cards : []; }
+function cardById(id) { return cardList().find((c) => c.id === id) || null; }
+function normCardSettings(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [id, v] of Object.entries(raw)) {
+    if (!v || typeof v !== 'object') continue;
+    const start = {};
+    for (const [k, n] of Object.entries(v.start || {})) { const x = Number(n); if (Number.isFinite(x) && x >= 0) start[clip(k, 20)] = Math.round(x); }
+    out[clip(id, 40)] = { plan: clip(v.plan, 20), closingDay: Number(v.closingDay) >= 1 && Number(v.closingDay) <= 31 ? Math.round(Number(v.closingDay)) : null, start };
+  }
+  return out;
+}
+function cardCfg(id) { return cardSettings[id] || { plan: '', closingDay: null, start: {} }; }
+function cardPlan(card) {
+  if (!card.plans.length) return null;
+  const want = cardCfg(card.id).plan || card.defaultPlan;
+  return card.plans.find((p) => p.id === want) || card.plans[0];
+}
+function flagLabel(f) {
+  for (const c of cardList()) for (const t of c.trackers) if (t.toggle === f) return t.toggleLabel || t.label;
+  return f;
+}
+function expenseCardLabel(e) {
+  if (e.card) { const c = cardById(e.card); return c ? c.name : '未指定'; }
+  if (e.payment === '其他') return '其他';
+  if (e.payment === '信用卡') return '未指定';
+  return '現金';
+}
+function cleanExpenseCard(e) {
+  return {
+    card: clip(e.card, 40),
+    flags: (Array.isArray(e.flags) ? e.flags : []).map((f) => clip(f, 20)).filter(Boolean).slice(0, 4)
+  };
+}
+// billing periods: if 結帳日 falls inside the trip, spend after that date is a new period
+function cardPeriods(card) {
+  const start = doc.trip.startDate; const end = doc.trip.endDate;
+  const cd = cardCfg(card.id).closingDay;
+  if (cd) {
+    const dates = [];
+    let d = new Date(start + 'T00:00:00Z');
+    const last = new Date(end + 'T00:00:00Z');
+    for (; d <= last; d = new Date(d.getTime() + 86400000)) {
+      const iso = d.toISOString().slice(0, 10);
+      const dim = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+      if (d.getUTCDate() === Math.min(cd, dim) && iso < end) dates.push(iso);
+    }
+    if (dates.length) {
+      const periods = [];
+      let from = start;
+      for (const c of dates) { periods.push({ from, to: c }); from = addDaysISO(c, 1); }
+      periods.push({ from, to: end });
+      return periods;
+    }
+  }
+  return [{ from: start, to: end }];
+}
+function addDaysISO(iso, n) { return new Date(new Date(iso + 'T00:00:00Z').getTime() + n * 86400000).toISOString().slice(0, 10); }
+function trackerCap(card, t) {
+  if (t.capFromPlan) { const p = cardPlan(card); return p ? p.capTWD : null; }
+  return t.cap;
+}
+function expenseInUnit(e, unit, r) { return unit === 'TWD' ? toTWD(e.amount, e.currency, r) : toJPY(e.amount, e.currency, r); }
+function trackerSums(card, t, list) {
+  const r = cardRate();
+  const periods = t.period === 'billing' ? cardPeriods(card) : [{ from: '', to: '' }];
+  const startAmt = Number(cardCfg(card.id).start[t.id]) || 0;
+  return periods.map((p, i) => {
+    let sum = i === 0 ? startAmt : 0;
+    for (const e of list) {
+      if (e.card !== card.id) continue;
+      if (t.toggle && !(e.flags || []).includes(t.toggle)) continue;
+      if (p.from && (e.date < p.from || e.date > p.to)) continue;
+      sum += expenseInUnit(e, t.unit, r) || 0;
+    }
+    return { ...p, used: sum, start: i === 0 ? startAmt : 0 };
+  });
+}
+function fmtUnit(n, unit) { return unit === 'TWD' ? fmtTWD(n) : fmtJPY(n); }
+function otherUnit(n, unit) { const r = cardRate(); return unit === 'TWD' ? '≈ ' + fmtJPY(n / r) : '≈ ' + fmtTWD(n * r); }
+function capLevel(used, cap) {
+  if (!cap) return 'ok';
+  const pct = used / cap;
+  return pct >= 1 ? 'over' : (pct >= 0.8 ? 'warn' : 'ok');
+}
+function renderTracker(card, t) {
+  const cap = trackerCap(card, t);
+  const sums = trackerSums(card, t, expenses);
+  let html = '<div class="ctrack">';
+  sums.forEach((s, i) => {
+    const lvl = capLevel(s.used, cap);
+    const pct = cap ? Math.min(100, Math.round(s.used / cap * 100)) : 0;
+    const plabel = sums.length > 1 ? '第 ' + (i + 1) + ' 期 ' + formatShort(s.from) + '–' + formatShort(s.to) + '　' : '';
+    html += '<p class="ctrack-lab">' + esc(t.label) + (sums.length > 1 ? '<small>　' + esc(plabel.trim()) + '</small>' : '') + '</p>';
+    if (cap) {
+      html += '<div class="cbar ' + lvl + '"><span style="width:' + pct + '%"></span></div>';
+      const left = cap - s.used;
+      html += '<p class="ctrack-num"><b>' + fmtUnit(s.used, t.unit) + '</b> / ' + fmtUnit(cap, t.unit) + '<span>' + (left >= 0 ? '剩 ' + fmtUnit(left, t.unit) + '（' + otherUnit(left, t.unit) + '）' : '超過 ' + fmtUnit(-left, t.unit)) + '</span></p>';
+    } else {
+      html += '<p class="ctrack-num"><b>' + fmtUnit(s.used, t.unit) + '</b><span>' + otherUnit(s.used, t.unit) + '</span></p>';
+    }
+    if (t.qualify && s.used < t.qualify) html += '<p class="hint">累積滿 ' + fmtUnit(t.qualify, t.unit) + ' 才有這個加碼，還差 ' + fmtUnit(t.qualify - s.used, t.unit) + '。</p>';
+    else if (t.qualify) html += '<p class="hint">已累積滿 ' + fmtUnit(t.qualify, t.unit) + '。</p>';
+  });
+  html += '</div>';
+  return html;
+}
+function cardSpendTotal(card) {
+  let sum = 0; const r = cardRate();
+  for (const e of expenses) if (e.card === card.id) sum += toJPY(e.amount, e.currency, r) || 0;
+  return sum;
+}
+function cardSummary(card) {
+  // one-line summary for the collapsed row, using the tracker closest to its cap
+  if (!card.trackers.length) return { text: '已刷 ' + fmtJPY(cardSpendTotal(card)), level: 'ok', pct: null };
+  let worst = null;
+  for (const t of card.trackers) {
+    const cap = trackerCap(card, t);
+    for (const s of trackerSums(card, t, expenses)) {
+      const ratio = cap ? s.used / cap : 0;
+      if (!worst || ratio > worst.ratio) worst = { ratio, used: s.used, cap, unit: t.unit, label: t.label, multi: card.trackers.length > 1 };
+    }
+  }
+  const level = capLevel(worst.used, worst.cap);
+  let text;
+  if (!worst.cap) text = '已刷 ' + fmtUnit(worst.used, worst.unit);
+  else if (worst.used > worst.cap) text = '已超過 ' + fmtUnit(worst.used - worst.cap, worst.unit);
+  else text = '剩 ' + fmtUnit(worst.cap - worst.used, worst.unit);
+  if (worst.multi && worst.cap) text = worst.label.replace(/（.*$/, '') + ' ' + text;
+  return { text, level, pct: worst.cap ? Math.min(100, Math.round(worst.ratio * 100)) : null };
+}
+function renderCardTracker() {
+  const cards = cardList();
+  if (!cards.length) return '';
+  const sectionOpen = settings.cardSectionOpen !== false;
+  let html = '<section class="card ccards' + (sectionOpen ? '' : ' collapsed') + '" id="ccards">';
+  html += '<button type="button" class="ccards-toggle" data-act="cards-section-toggle" aria-expanded="' + sectionOpen + '"><span class="grow"><h2>信用卡額度</h2>' + (sectionOpen ? '' : '<span class="hint">' + cards.length + ' 張卡 · 點一下展開</span>') + '</span><span class="pre-chev">' + (sectionOpen ? '收合 ▲' : '展開 ▼') + '</span></button>';
+  if (!sectionOpen) return html + '</section>';
+  html += '<p class="hint">記帳時選付款的卡，這裡會自動加總。綠色：未到 80%；黃色：80% 以上；紅色：已超過上限。點卡片看額度、說明和設定。</p>';
+  const unassigned = expenses.filter((e) => (!e.card && e.payment === '信用卡') || (e.card && !cardById(e.card))).length;
+  for (const c of cards) {
+    const open = !!(settings.cardOpen && settings.cardOpen[c.id]);
+    const plan = cardPlan(c);
+    const sum = cardSummary(c);
+    html += '<div class="ccard' + (open ? ' open' : '') + '">';
+    html += '<button type="button" class="ccard-head" data-act="card-toggle" data-id="' + esc(c.id) + '" aria-expanded="' + open + '"><span class="cdot ' + sum.level + '" aria-hidden="true"></span><span class="grow"><b>' + esc(c.name) + '</b>' + (c.network ? ' <small>' + esc(c.network) + '</small>' : '') + (c.role ? '<small class="crole">' + esc(c.role) + '</small>' : '') + (open ? '' : '<span class="csum ' + sum.level + '">' + esc(sum.text) + '</span>') + '</span>' + (c.badge ? '<span class="badge cbadge">' + esc(c.badge) + '</span>' : '') + '<span class="cchev">' + (open ? '▲' : '▼') + '</span></button>';
+    if (!open && sum.pct != null) html += '<div class="cbar mini ' + sum.level + '"><span style="width:' + sum.pct + '%"></span></div>';
+    if (open) {
+      if (c.trackers.length) for (const t of c.trackers) html += renderTracker(c, t);
+      else html += '<p class="ctrack-num"><b>' + fmtJPY(cardSpendTotal(c)) + '</b><span>' + esc(c.noCapText || '不追蹤上限') + '</span></p>';
+      if (plan) html += '<p class="hint">方案：' + esc(plan.name) + (plan.rate ? '（' + esc(plan.rate) + '）' : '') + '</p>';
+      html += '<div class="ccard-body">';
+      for (const t of c.trackers) {
+        if (t.stores.length) html += '<p class="note"><b>加碼店家</b>　' + esc(t.stores.join('、')) + '</p>';
+        if (t.note) html += '<p class="note">' + esc(t.note) + '</p>';
+      }
+      for (const n of c.notes) html += '<p class="note">' + esc(n) + '</p>';
+      if (c.plans.length) {
+        html += '<label class="field"><span>方案</span><select data-cardset="plan" data-id="' + esc(c.id) + '">' + c.plans.map((p) => '<option value="' + esc(p.id) + '"' + (plan && plan.id === p.id ? ' selected' : '') + '>' + esc(p.name + (p.rate ? '　' + p.rate : '') + (p.capTWD ? '　上限約 ' + fmtTWD(p.capTWD) : '')) + '</option>').join('') + '</select></label>';
+        if (plan && plan.note) html += '<p class="hint">' + esc(plan.note) + '</p>';
+      }
+      const cfg = cardCfg(c.id);
+      if (c.trackers.some((t) => t.period === 'billing')) {
+        const ps = cardPeriods(c);
+        html += '<label class="field"><span>結帳日（每月幾號，可不填）</span><input data-cardset="closingDay" data-id="' + esc(c.id) + '" inputmode="numeric" value="' + (cfg.closingDay || '') + '" placeholder="例如 5"></label>';
+        html += '<p class="hint">' + (ps.length > 1 ? '結帳日落在旅程中，已分成 ' + ps.length + ' 期計算。' : '沒填或結帳日不在旅程中：整趟當同一期。出發前記得看 12 月這期已經刷了多少。') + '</p>';
+      }
+      for (const t of c.trackers) {
+        const lab = t.period === 'billing' ? '出發前本期已用' : '出發前本月已用';
+        html += '<label class="field"><span>' + esc(t.label) + '：' + lab + '（' + (t.unit === 'TWD' ? '新臺幣' : '日圓') + '）</span><input data-cardset="start" data-tracker="' + esc(t.id) + '" data-id="' + esc(c.id) + '" inputmode="numeric" value="' + (cfg.start[t.id] ? cfg.start[t.id] : '') + '" placeholder="0"></label>';
+      }
+      html += '</div>';
+    }
+    html += '</div>';
+  }
+  if (unassigned) html += '<p class="hint">有 ' + unassigned + ' 筆信用卡支出還沒選卡（顯示為未指定），編輯時可以補選。</p>';
+  html += '<p class="hint">金額換算用' + (currentRate().value ? '目前匯率' : '參考匯率 1 日圓 ≈ NT$0.207') + '，和銀行入帳金額可能略有不同。</p>';
+  return html + '</section>';
+}
+function renderExpenseCardFields(d) {
+  const cards = cardList();
+  const sel = d.pay || 'cash';
+  let html = '<select data-bind="pay" data-change="exp-pay">';
+  if (d.pay === 'unassigned') html += '<option value="unassigned" selected>信用卡（未指定）</option>';
+  for (const c of cards) html += '<option value="' + esc(c.id) + '"' + (sel === c.id ? ' selected' : '') + '>' + esc(c.name + (c.network ? ' ' + c.network : '')) + '</option>';
+  html += '<option value="cash"' + (sel === 'cash' ? ' selected' : '') + '>現金</option>';
+  html += '<option value="other"' + (sel === 'other' ? ' selected' : '') + '>其他</option></select>';
+  let out = field('付款', html);
+  const c = cardById(sel);
+  if (c) {
+    const toggles = c.trackers.filter((t) => t.toggle);
+    for (const t of toggles) {
+      const on = (d.flags || []).includes(t.toggle);
+      out += '<label class="checkline cflag"><input type="checkbox" data-bind="flag:' + esc(t.toggle) + '"' + (on ? ' checked' : '') + '>' + esc(t.toggleLabel || t.label) + '</label>';
+    }
+    const withStores = c.trackers.find((t) => t.stores.length);
+    if (withStores) out += '<p class="hint">加碼店家：' + esc(withStores.stores.join('、')) + '</p>';
+  }
+  return out;
+}
+function expensePayOf(e) {
+  if (e.card) return cardById(e.card) ? e.card : 'unassigned';
+  if (e.payment === '其他') return 'other';
+  if (e.payment === '信用卡') return 'unassigned';
+  return 'cash';
+}
+function draftCardFields(draft) {
+  const pay = draft.pay || 'cash';
+  const c = cardById(pay);
+  if (c) {
+    const allowed = c.trackers.map((t) => t.toggle).filter(Boolean);
+    return { card: c.id, payment: '信用卡', flags: (draft.flags || []).filter((f) => allowed.includes(f)) };
+  }
+  if (pay === 'unassigned') return { card: '', payment: '信用卡', flags: [] };
+  if (pay === 'other') return { card: '', payment: '其他', flags: [] };
+  return { card: '', payment: '現金', flags: [] };
+}
+// after saving: warn (without blocking) if a tracker for this expense is over its cap
+function cardCapWarning(item, prevList) {
+  const c = cardById(item.card);
+  if (!c) return '';
+  const msgs = [];
+  for (const t of c.trackers) {
+    const cap = trackerCap(c, t);
+    if (!cap) continue;
+    if (t.toggle && !(item.flags || []).includes(t.toggle)) continue;
+    const before = trackerSums(c, t, prevList || []);
+    const after = trackerSums(c, t, expenses);
+    for (let i = 0; i < after.length; i += 1) {
+      const was = before[i] ? before[i].used : 0;
+      if (after[i].used > cap && after[i].used > was) {
+        const next = cardById(c.nextCard);
+        msgs.push('「' + t.label + '」已超過上限 ' + fmtUnit(cap, t.unit) + '（目前 ' + fmtUnit(after[i].used, t.unit) + '）。' + (next ? '接下來可以改刷' + next.name + '。' : ''));
+      } else if (after[i].used >= cap * 0.8 && after[i].used <= cap && before[i] && before[i].used < cap * 0.8) {
+        msgs.push('「' + t.label + '」已用 ' + Math.round(after[i].used / cap * 100) + '%，剩 ' + fmtUnit(cap - after[i].used, t.unit) + '。');
+      }
+    }
+  }
+  return msgs.join('\n');
+}
 let installedName = '';
 let iconUrl = '';
 let manifestUrl = '';
@@ -489,7 +805,7 @@ const photoLoading = new Set();
 const app = document.getElementById('app');
 
 function defaultSettings() {
-  return { rateOverride: null, dailyBudget: null, mascotId: null, pinHash: null, pinSalt: null, pinFails: 0, pinWaitUntil: 0, preTripOpen: false };
+  return { rateOverride: null, dailyBudget: null, mascotId: null, pinHash: null, pinSalt: null, pinFails: 0, pinWaitUntil: 0, preTripOpen: false, cardSectionOpen: true, cardOpen: {} };
 }
 function freshUi() {
   return { tab: 'overview', shopTab: 'coupons', shopStore: '', shopOpenOnly: false, taxSub: 'flow', taxArea: '', preTripOpenOnly: false, openDay: null, selectMode: false, selected: [], includeNotes: false, modal: null, toast: '', pinEntry: '' };
@@ -820,6 +1136,8 @@ function load() {
     notePics = {};
     for (const [k, v] of Object.entries(data.notePics || {})) { if (Array.isArray(v) && v.length) notePics[String(k).slice(0, 90)] = v.map((x) => clip(x, 80)).slice(0, MAX_NOTE_PICS); }
     boardingPasses = normBoarding(data.boardingPasses, null);
+    cardSettings = normCardSettings(data.cardSettings);
+    expenses = expenses.map((e) => ({ ...e, ...cleanExpenseCard(e || {}) }));
     coupons = (Array.isArray(data.coupons) ? data.coupons : []).map((c) => normCoupon(c || {}, new Set([clip((c || {}).imageId, 80), clip((c || {}).codeId, 80)]))).slice(0, 200);
     shopList = (Array.isArray(data.shopList) ? data.shopList : []).map((it) => normItem(it || {}, new Set((Array.isArray((it || {}).photoIds) ? it.photoIds : []).map((x) => clip(x, 80))))).slice(0, 500);
     taxReceipts = (Array.isArray(data.taxReceipts) ? data.taxReceipts : []).map((e) => normTaxReceipt(e || {}, null)).slice(0, 300);
@@ -832,7 +1150,7 @@ function load() {
 }
 function save() {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ settings, pristine, doc, expenses, notePics, boardingPasses, coupons, shopList, taxReceipts, taxChecks, preTripChecks, preTripCustom, preTripHidden, preTripEdits, weatherCache, rateCache }));
+    localStorage.setItem(KEY, JSON.stringify({ settings, pristine, doc, expenses, notePics, boardingPasses, cardSettings, coupons, shopList, taxReceipts, taxChecks, preTripChecks, preTripCustom, preTripHidden, preTripEdits, weatherCache, rateCache }));
   } catch (e) { toast('這台手機的空間不夠，沒能存進去。'); }
 }
 
@@ -995,6 +1313,7 @@ function normalizeTrip(data) {
   return {
     kind: 'handbook-trip',
     version: 1,
+    cards: normalizeCards(data.cards),
     trip: {
       title: clip(trip.title, 40),
       handbookTitle: clip(trip.handbookTitle || trip.title, 40),
@@ -1132,6 +1451,8 @@ async function applyBackup(data) {
     dailyBudget: pub.dailyBudget > 0 ? Math.round(Number(pub.dailyBudget)) : null,
     mascotId: mid && photos[mid] ? mid : null,
     preTripOpen: !!settings.preTripOpen,
+    cardSectionOpen: settings.cardSectionOpen !== false,
+    cardOpen: normCardOpen(settings.cardOpen),
     ...keep
   };
   await idbClear();
@@ -1144,11 +1465,13 @@ async function applyBackup(data) {
     amount: Number(e.amount) || 0,
     currency: e.currency === 'TWD' ? 'TWD' : 'JPY',
     category: EXP_CATS.some((c) => c.id === e.category) ? e.category : '其他',
-    payment: e.payment === '信用卡' ? '信用卡' : '現金',
+    payment: e.payment === '信用卡' ? '信用卡' : (e.payment === '其他' ? '其他' : '現金'),
+    ...cleanExpenseCard(e),
     note: clip(e.note, 400),
     photoId: clip(e.photoId, 80),
     createdAt: clip(e.createdAt, 40)
   })).filter((e) => e.amount > 0);
+  cardSettings = normCardSettings(state.cardSettings);
   weatherCache = state.weatherCache || null;
   rateCache = state.rateCache || null;
   pristine = state.pristine ? snapshot(normalizeTrip(state.pristine)) : snapshot(normalized);
@@ -2811,7 +3134,7 @@ function exportCsv() {
   for (const e of list) {
     const j = toJPY(e.amount, e.currency, r);
     const t = toTWD(e.amount, e.currency, r);
-    rows.push([e.date, e.category, e.payment, e.currency, e.amount, j == null ? '' : Math.round(j), t == null ? '' : Math.round(t), e.note]);
+    rows.push([e.date, e.category, expenseCardLabel(e), e.currency, e.amount, j == null ? '' : Math.round(j), t == null ? '' : Math.round(t), e.note]);
   }
   const csv = '\uFEFF' + rows.map((row) => row.map(csvCell).join(',')).join('\n');
   download(safeName(doc.trip.title) + '-expenses.csv', new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -2831,7 +3154,7 @@ async function exportBackup() {
     version: 1,
     savedAt: new Date().toISOString(),
     state: {
-      doc, pristine, expenses, notePics, boardingPasses, coupons, shopList, taxReceipts, taxChecks, preTripChecks, preTripCustom, preTripHidden, preTripEdits,
+      doc, pristine, expenses, notePics, boardingPasses, cardSettings, coupons, shopList, taxReceipts, taxChecks, preTripChecks, preTripCustom, preTripHidden, preTripEdits,
       settings: { rateOverride: settings.rateOverride, dailyBudget: settings.dailyBudget, mascotId: settings.mascotId || null },
       weatherCache, rateCache
     },
@@ -2942,7 +3265,7 @@ function openExpenseForm(expenseId) {
       type: 'expense', expenseId: e.id, createdAt: e.createdAt,
       draft: {
         date: e.date, amount: String(e.amount), currency: e.currency, category: e.category,
-        payment: e.payment, note: e.note, existingPhotoId: e.photoId || '', removePhoto: false
+        payment: e.payment, pay: expensePayOf(e), flags: (e.flags || []).slice(), note: e.note, existingPhotoId: e.photoId || '', removePhoto: false
       },
       photoBlob: null,
       previewUrl: (e.photoId && photoUrls.get(e.photoId)) || '',
@@ -2953,7 +3276,7 @@ function openExpenseForm(expenseId) {
       type: 'expense', expenseId: null,
       draft: {
         date: defaultExpenseDate(), amount: '', currency: doc.trip.currency === 'TWD' ? 'TWD' : 'JPY',
-        category: '餐飲', payment: '現金', note: '', existingPhotoId: '', removePhoto: false
+        category: '餐飲', payment: '現金', pay: 'cash', flags: [], note: '', existingPhotoId: '', removePhoto: false
       },
       photoBlob: null, previewUrl: '', ownPreview: false, ocrNote: '', ocrText: ''
     };
@@ -2980,16 +3303,20 @@ async function saveExpense() {
     if (photoUrls.has(photoId)) URL.revokeObjectURL(photoUrls.get(photoId));
     photoUrls.set(photoId, URL.createObjectURL(modal.photoBlob));
   }
+  const cf = draftCardFields(draft);
   const item = {
     id: modal.expenseId || uid('e'),
     date: /^\d{4}-\d{2}-\d{2}$/.test(draft.date) ? draft.date : defaultExpenseDate(),
     amount, currency,
     category: EXP_CATS.some((c) => c.id === draft.category) ? draft.category : '其他',
-    payment: draft.payment === '信用卡' ? '信用卡' : '現金',
+    payment: cf.payment,
+    card: cf.card,
+    flags: cf.flags,
     note: String(draft.note || '').trim(),
     photoId,
     createdAt: modal.createdAt || new Date().toISOString()
   };
+  const prevList = expenses.filter((e) => e.id !== item.id);
   if (modal.expenseId) {
     const i = expenses.findIndex((e) => e.id === modal.expenseId);
     if (i >= 0) expenses[i] = item; else expenses.push(item);
@@ -2998,6 +3325,8 @@ async function saveExpense() {
   ui.modal = null;
   save();
   render();
+  const capWarn = cardCapWarning(item, prevList);
+  if (capWarn) { await confirmSheet('已存好。\n' + capWarn, '知道了'); ui.modal = null; render(); }
   toast('旅費已存');
 }
 async function deleteExpense(id) {
@@ -3078,7 +3407,7 @@ async function clearAll() {
   try { localStorage.removeItem(KEY); } catch (e) {}
   photoUrls.forEach((u) => URL.revokeObjectURL(u));
   photoUrls.clear();
-  doc = null; pristine = null; expenses = []; notePics = {}; boardingPasses = {}; coupons = []; shopList = []; taxReceipts = []; taxChecks = {}; preTripChecks = {}; preTripCustom = []; preTripHidden = []; preTripEdits = {};
+  doc = null; pristine = null; expenses = []; notePics = {}; boardingPasses = {}; cardSettings = {}; coupons = []; shopList = []; taxReceipts = []; taxChecks = {}; preTripChecks = {}; preTripCustom = []; preTripHidden = []; preTripEdits = {};
   settings = defaultSettings();
   weatherCache = null; rateCache = null;
   live = { locations: {}, loading: false, failed: 0, rateError: false };
@@ -3536,6 +3865,7 @@ function renderMoney() {
   let html = pageHead('EXPENSES', '旅費記帳', 'cheer');
   html += '<div class="split"><button type="button" class="btn" data-act="export-csv">匯出 CSV</button><button type="button" class="btn primary" data-act="add-expense">新增支出</button></div>';
   html += '<label class="btn block" style="margin-top:8px">拍照記帳<input type="file" accept="image/*" capture="environment" hidden data-file="receipt"></label>';
+  html += renderCardTracker();
   html += '<section class="card"><h2>錢花在哪裡</h2>' + renderDonut(totals.byCat, totals.jpy) + '<p class="hint">' + esc(rateLabel(rate)) + '</p>';
   if (totals.missing) html += '<p class="hint">有支出因為沒有匯率，還沒算進圓餅圖。</p>';
   html += '</section>';
@@ -3560,7 +3890,7 @@ function renderMoney() {
     }
     for (const e of list) {
       const thumb = e.photoId ? '<img class="thumb" alt="" data-photo="' + esc(e.photoId) + '"' + (photoUrls.has(e.photoId) ? ' src="' + esc(photoUrls.get(e.photoId)) + '"' : '') + '>' : '';
-      html += '<div class="money-item">' + thumb + '<div class="grow"><b>' + (e.currency === 'TWD' ? fmtTWD(e.amount) : fmtJPY(e.amount)) + '</b> ' + esc(e.category) + ' · ' + esc(e.payment) + (e.note ? '<p class="note">' + esc(e.note) + '</p>' : '') + '</div><button type="button" class="btn" data-act="edit-expense" data-id="' + esc(e.id) + '">編輯</button></div>';
+      html += '<div class="money-item">' + thumb + '<div class="grow"><b>' + (e.currency === 'TWD' ? fmtTWD(e.amount) : fmtJPY(e.amount)) + '</b> ' + esc(e.category) + ' · ' + esc(expenseCardLabel(e)) + ((e.flags || []).length ? ' · ' + esc((e.flags || []).map((f) => flagLabel(f)).join('・')) : '') + (e.note ? '<p class="note">' + esc(e.note) + '</p>' : '') + '</div><button type="button" class="btn" data-act="edit-expense" data-id="' + esc(e.id) + '">編輯</button></div>';
     }
     html += '</section>';
   }
@@ -3603,7 +3933,7 @@ function renderModal() {
   const shell = (inner, closable) => '<div class="backdrop" data-act="' + (closable ? 'close-modal' : 'noop') + '"></div><div class="sheet" role="dialog">' + inner + '</div>';
   if (m.type === 'busy') return shell('<div class="grab"></div><h2>' + esc(m.label || '請稍候') + '</h2>', false);
   if (m.type === 'confirm') {
-    return shell('<div class="grab"></div><h2>請確認</h2><p class="note">' + esc(m.message) + '</p><div class="stack"><button type="button" class="btn danger" data-act="confirm-ok">' + esc(m.okLabel || '確定') + '</button><button type="button" class="btn" data-act="confirm-cancel">取消</button></div>', true);
+    return shell('<div class="grab"></div><h2>請確認</h2><p class="note" style="white-space:pre-line">' + esc(m.message) + '</p><div class="stack"><button type="button" class="btn danger" data-act="confirm-ok">' + esc(m.okLabel || '確定') + '</button>' + (m.okLabel === '知道了' ? '' : '<button type="button" class="btn" data-act="confirm-cancel">取消</button>') + '</div>', true);
   }
   if (m.type === 'ocr') {
     const pct = Math.round((m.progress || 0) * 100);
@@ -3713,7 +4043,7 @@ function renderModal() {
     body += field('金額', '<input data-bind="amount" data-focus="ex-amount" inputmode="decimal" value="' + esc(d.amount) + '">');
     body += field('幣別', '<select data-bind="currency"><option value="JPY"' + (d.currency === 'JPY' ? ' selected' : '') + '>日圓</option><option value="TWD"' + (d.currency === 'TWD' ? ' selected' : '') + '>新臺幣</option></select>');
     body += field('分類', '<select data-bind="category">' + cats + '</select>');
-    body += field('付款', '<select data-bind="payment"><option value="現金"' + (d.payment === '現金' ? ' selected' : '') + '>現金</option><option value="信用卡"' + (d.payment === '信用卡' ? ' selected' : '') + '>信用卡</option></select>');
+    body += renderExpenseCardFields(d);
     body += field('備註／店名', '<textarea data-bind="note" data-focus="ex-note">' + esc(d.note) + '</textarea>');
     body += '<label class="btn" style="margin:8px 0">附上照片（不辨識）<input type="file" accept="image/*" hidden data-file="attach"></label>';
     if ((d.existingPhotoId || m.previewUrl) && !d.removePhoto) body += '<button type="button" class="btn" data-act="remove-photo">拿掉照片</button>';
@@ -3931,6 +4261,8 @@ function onClick(e) {
     if (n) ui.modal.i = (ui.modal.i + Number(btn.dataset.d) + n) % n;
     render(); return;
   }
+  if (act === 'card-toggle') { const id = btn.dataset.id; const m = settings.cardOpen || (settings.cardOpen = {}); if (m[id]) delete m[id]; else m[id] = true; save(); render(); return; }
+  if (act === 'cards-section-toggle') { settings.cardSectionOpen = settings.cardSectionOpen === false; save(); render(); return; }
   if (act === 'pretrip-toggle') {
     settings.preTripOpen = !settings.preTripOpen;
     save(); render(); return;
@@ -4008,6 +4340,23 @@ function onInput(e) {
 function onChange(e) {
   const t = e.target;
   if (t.dataset.bind && ui.modal && ui.modal.draft) ui.modal.draft[t.dataset.bind] = t.type === 'checkbox' ? t.checked : t.value;
+  if (t.dataset.bind && String(t.dataset.bind).startsWith('flag:') && ui.modal && ui.modal.draft) {
+    const f = t.dataset.bind.slice(5);
+    const set = new Set(ui.modal.draft.flags || []);
+    if (t.checked) set.add(f); else set.delete(f);
+    ui.modal.draft.flags = Array.from(set);
+    return;
+  }
+  if (t.dataset.change === 'exp-pay' && ui.modal && ui.modal.type === 'expense') { render(); return; }
+  if (t.dataset.cardset) {
+    const id = clip(t.dataset.id, 40);
+    const cfg = cardSettings[id] || (cardSettings[id] = { plan: '', closingDay: null, start: {} });
+    const raw = String(t.value || '').replace(/[,，\s]/g, '');
+    if (t.dataset.cardset === 'plan') cfg.plan = clip(t.value, 20);
+    if (t.dataset.cardset === 'closingDay') { const n = Math.round(Number(raw)); cfg.closingDay = raw !== '' && n >= 1 && n <= 31 ? n : null; }
+    if (t.dataset.cardset === 'start') { const n = Math.round(Number(raw)); cfg.start[clip(t.dataset.tracker, 20)] = raw !== '' && Number.isFinite(n) && n > 0 ? n : 0; }
+    save(); setTimeout(render, 0); return;
+  }
   if (t.dataset.file) {
     const files = Array.from(t.files || []);
     const file = files[0];
