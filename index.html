@@ -26,7 +26,8 @@
     color-scheme: light;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; overflow-x: hidden; overscroll-behavior-y: none; }
+  /* overflow-x: clip (not hidden) keeps horizontal clipping without turning html/body into scroll containers, so position: sticky works */
+  html, body { margin: 0; padding: 0; overflow-x: hidden; overflow-x: clip; overscroll-behavior-y: none; overscroll-behavior-x: none; }
   body {
     min-height: 100vh;
     min-height: 100svh;
@@ -192,6 +193,13 @@
   textarea { min-height: 88px; resize: vertical; }
   .checkhit, .checkline { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
   .checkhit input, .checkline input { width: 22px; height: 22px; min-height: 22px; }
+  .twdn { color: var(--muted); font-weight: 700; font-size: 0.9em; white-space: nowrap; }
+  .twdlive { margin: -4px 0 8px; font-weight: 800; color: #2f5d8a; min-height: 1.5em; }
+  .amtchips { margin: 0 0 8px; }
+  .amtchips .chip { flex: 0 0 auto; }
+  .ocr-inline { border: 2px dashed var(--ink); border-radius: 12px; padding: 8px 10px; margin: 8px 0; background: #fffaf0; }
+  .legend { flex-wrap: wrap; }
+  .legsub { flex-basis: 100%; margin-top: -2px; }
   .memo-state { font-size: 12px; color: var(--muted); font-weight: 700; }
   .tabbar {
     position: fixed; left: 0; right: 0; margin-left: auto; margin-right: auto;
@@ -260,6 +268,21 @@
   .swatch { width: 12px; height: 12px; border-radius: 3px; border: 1.5px solid var(--ink); display: inline-block; margin-right: 6px; }
   .bar { height: 12px; border: 1.5px solid var(--ink); border-radius: 99px; overflow: hidden; background: #fff; }
   .bar > span { display: block; height: 100%; background: var(--mustard); }
+  .daychips-stick { position: sticky; top: var(--topH, 58px); z-index: 15; margin: 10px -12px 0; padding: 6px 12px; background: rgba(243, 238, 226, 0.96); border-bottom: 1.5px solid rgba(28, 39, 68, 0.12); }
+  .daychips-stick .chips { padding-bottom: 2px; scrollbar-width: none; }
+  .daychips-stick .chip { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 5px 12px; line-height: 1.2; }
+  .daychips-stick .chip small { font-size: 11px; font-weight: 700; }
+  .daynav { display: flex; gap: 8px; margin-top: 12px; }
+  .daynav .btn { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .selecthint { margin-top: 8px; }
+  .expday-toggle { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: transparent; padding: 0; text-align: left; min-height: 44px; }
+  .expday-toggle .grow { min-width: 0; }
+  .expday-toggle h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+  .expday-toggle .expday-n { font-size: 13px; font-weight: 700; color: var(--muted); }
+  .expday-sum { display: block; margin-top: 2px; font-size: 14px; font-weight: 700; color: var(--muted); }
+  .expday-tools { display: flex; justify-content: flex-end; margin-top: 8px; }
+  .expday-tools .btn { padding: 5px 12px; min-height: 34px; font-size: 13px; border-radius: 999px; }
+  section.card.expday.closed { padding-top: 8px; padding-bottom: 8px; }
   .money-item { display: flex; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px dashed #d9d0c0; }
   .thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 12px; border: 2px solid var(--ink); background: #f3eee2; }
   .ocr-bar { height: 14px; border: 2px solid var(--ink); border-radius: 99px; overflow: hidden; background: #fff; }
@@ -518,7 +541,10 @@ let boardingPasses = {};
 // ===== credit-card reward caps (v7) =====
 let cardSettings = {};
 
-const CARD_FALLBACK_RATE = 0.207;
+// Built-in starting rate (TWD per 1 JPY). Used only until a live rate is fetched or she types her own.
+// Source: open.er-api.com mid-market rate, updated 2026-12-13 00:02 UTC (0.205112). Bank of Taiwan board on 2026-12-14: spot 0.2027/0.2077, cash sell 0.2087.
+const DEFAULT_RATE = { value: 0.2051, at: '2026-12-13', source: 'open.er-api.com' };
+const CARD_FALLBACK_RATE = DEFAULT_RATE.value;
 function cardRate() { const r = currentRate().value; return r && r > 0 ? r : CARD_FALLBACK_RATE; }
 function normalizeCards(raw) {
   if (!Array.isArray(raw)) return [];
@@ -557,6 +583,27 @@ function normCardOpen(raw) {
   const out = {};
   if (raw && typeof raw === 'object') for (const [k, v] of Object.entries(raw)) if (v) out[clip(k, 40)] = true;
   return out;
+}
+function normExpDayOpen(raw) {
+  const out = {};
+  if (raw && typeof raw === 'object') for (const [k, v] of Object.entries(raw)) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && typeof v === 'boolean') out[k] = v;
+  return out;
+}
+function expDayDates() { return [...new Set(expenses.map((e) => e.date))].sort(); }
+function expDayDefaultOpen() {
+  const dates = expDayDates();
+  const today = todayISO(doc && doc.trip ? doc.trip.timezone : '');
+  return dates.includes(today) ? today : (dates[dates.length - 1] || '');
+}
+function expDayOpen(date) {
+  const m = settings.expDayOpen;
+  if (m && typeof m[date] === 'boolean') return m[date];
+  return date === expDayDefaultOpen();
+}
+function setExpDayOpen(date, open) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) return;
+  if (!settings.expDayOpen || typeof settings.expDayOpen !== 'object') settings.expDayOpen = {};
+  settings.expDayOpen[date] = !!open;
 }
 function cardList() { return (doc && Array.isArray(doc.cards)) ? doc.cards : []; }
 function cardById(id) { return cardList().find((c) => c.id === id) || null; }
@@ -807,7 +854,7 @@ const photoLoading = new Set();
 const app = document.getElementById('app');
 
 function defaultSettings() {
-  return { rateOverride: null, dailyBudget: null, mascotId: null, pinHash: null, pinSalt: null, pinFails: 0, pinWaitUntil: 0, preTripOpen: false, cardSectionOpen: true, cardOpen: {} };
+  return { rateOverride: null, rateOverrideAt: '', dailyBudget: null, mascotId: null, pinHash: null, pinSalt: null, pinFails: 0, pinWaitUntil: 0, preTripOpen: false, cardSectionOpen: true, cardOpen: {}, expDayOpen: {}, lastDayId: '' };
 }
 function freshUi() {
   return { tab: 'overview', shopTab: 'coupons', shopStore: '', shopOpenOnly: false, taxSub: 'flow', taxArea: '', preTripOpenOnly: false, openDay: null, selectMode: false, selected: [], includeNotes: false, modal: null, toast: '', pinEntry: '' };
@@ -893,6 +940,15 @@ function formatMD(iso) {
   if (parts.length < 3) return iso || '';
   return Number(parts[1]) + '/' + Number(parts[2]);
 }
+function dayShortTag(d) {
+  const t = String((d && d.title) || '').trim();
+  if (/^抵達/.test(t)) return '抵達';
+  if (/^返程/.test(t)) return '返程';
+  const area = String((d && d.area) || '').replace(/[市縣県]$/, '');
+  if (area && area !== '熊本') return area.slice(0, 3);
+  return t.split(/[・（(\s]/)[0].slice(0, 3);
+}
+function rememberDay(id) { if (id && dayById(id)) { settings.lastDayId = id; save(); } }
 function dayTabLabel(d) { return formatMD(d.date) + '(' + weekday(d.date) + ')'; }
 function formatShort(iso) { return formatMD(iso) + '（週' + weekday(iso) + '）'; }
 function daysBetween(a, b) {
@@ -915,6 +971,31 @@ function fmtJPY(n) {
 function fmtTWD(n) {
   if (n == null || !Number.isFinite(Number(n))) return '—';
   return 'NT$' + Math.round(Number(n)).toLocaleString('zh-Hant');
+}
+function twdOf(amount, currency) {
+  const r = currentRate().value;
+  const t = toTWD(Number(amount), currency, r);
+  return t == null || !Number.isFinite(t) ? null : t;
+}
+function dualHtml(amount, currency) {
+  const n = Number(amount);
+  if (!Number.isFinite(n)) return '—';
+  const r = currentRate().value;
+  if (currency === 'TWD') {
+    const j = r ? toJPY(n, 'TWD', r) : null;
+    return esc(fmtTWD(n)) + (j != null ? ' <span class="twdn">≈ ' + esc(fmtJPY(j)) + '</span>' : '');
+  }
+  const t = r ? n * r : null;
+  return esc(fmtJPY(n)) + (t != null ? ' <span class="twdn">≈ ' + esc(fmtTWD(t)) + '</span>' : '');
+}
+function liveTwdText(draft) {
+  const raw = String((draft && draft.amount) || '').replace(/[,，\s]/g, '');
+  const n = Number(raw);
+  if (!raw || !Number.isFinite(n) || n <= 0) return '';
+  const r = currentRate().value;
+  if (!r) return '';
+  if (draft.currency === 'TWD') return '≈ ' + fmtJPY(n / r) + '（用 100 日圓 ≈ NT$' + (Math.round(r * 1000) / 10) + '）';
+  return '≈ ' + fmtTWD(n * r) + '（用 100 日圓 ≈ NT$' + (Math.round(r * 1000) / 10) + '）';
 }
 function tnum(n) {
   if (n == null || !Number.isFinite(Number(n))) return '—';
@@ -1059,26 +1140,49 @@ function tidyName(s) {
   return String(s || '').replace(/([\u3040-\u30ff\u3400-\u9fff])\s+(?=[\u3040-\u30ff\u3400-\u9fff])/g, '$1').replace(/\s+/g, ' ').trim();
 }
 function guessStore(lines) {
+  const generic = /領収|レシート|ありがとう|いらっしゃい|毎度|TEL|電話|〒|住所|http|www\.|登録番号|店舗|発行|お客様|担当|責任者|^\s*\d/i;
   for (const line of lines.slice(0, 8)) {
     const core = toHalf(line).replace(/[0-9¥円,.\-/:()（）[\]\s]/g, '');
+    if (generic.test(toHalf(line).trim()) || RECEIPT_SKIP.test(line) || RECEIPT_KEYS.some((k) => includesKey(line, k))) continue;
     if (core.length >= 2 && line.length <= 40) return tidyName(line).slice(0, 40);
   }
   return '';
 }
+const RECEIPT_SKIP = /(お預|預り|預かり|お釣|釣り|釣銭|現計|TEL|電話|ポイント|登録番号|T\d{10,}|\d{2,4}[-ー]\d{2,4}[-ー]\d{3,4})/i;
+const RECEIPT_KEYS = ['税込合計', '税込み合計', '合計金額', '総合計', 'お買上計', 'お買上げ計', 'お買い上げ計', 'ご請求額', 'ご請求金額', 'お会計', '総計', '合計', 'TOTAL', '税込', '税込み', '会計', '小計'];
 function parseReceipt(text) {
   const lines = String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  const keys = ['税込合計', '税込み合計', '合計金額', 'お会計', '総計', '合計', 'TOTAL', '税込', '税込み', '会計'];
-  for (const key of keys) {
+  const cands = [];
+  const seen = new Set();
+  const add = (v, label) => {
+    if (!Number.isFinite(v) || v <= 0 || v > 9999999 || seen.has(v)) return;
+    seen.add(v); cands.push({ v, label: label || '' });
+  };
+  let primary = null; let matched = '';
+  for (const key of RECEIPT_KEYS) {
     for (let i = 0; i < lines.length; i += 1) {
-      if (!includesKey(lines[i], key)) continue;
-      const bag = amountsOn(lines[i]).concat(i + 1 < lines.length ? amountsOn(lines[i + 1]) : []);
-      if (bag.length) return { amount: bag[bag.length - 1], store: guessStore(lines), matched: key };
+      if (!includesKey(lines[i], key) || RECEIPT_SKIP.test(lines[i])) continue;
+      let bag = amountsOn(lines[i]);
+      if (!bag.length && i + 1 < lines.length && !RECEIPT_SKIP.test(lines[i + 1])) bag = amountsOn(lines[i + 1]);
+      if (bag.length) {
+        const v = bag[bag.length - 1];
+        if (primary == null) { primary = v; matched = key; }
+        add(v, key);
+        break;
+      }
     }
   }
-  const loose = [];
-  for (const line of lines) loose.push(...amountsOn(line));
-  if (loose.length) return { amount: Math.max(...loose), store: guessStore(lines), matched: '' };
-  return { amount: null, store: guessStore(lines), matched: '' };
+  const rest = [];
+  const skipped = [];
+  for (const line of lines) {
+    const arr = amountsOn(line);
+    if (RECEIPT_SKIP.test(line)) skipped.push(...arr); else rest.push(...arr);
+  }
+  rest.sort((a, b) => b - a);
+  if (primary == null && rest.length) { primary = rest[0]; matched = ''; }
+  for (const v of rest) add(v, '');
+  for (const v of skipped) add(v, '');
+  return { amount: primary, store: guessStore(lines), matched, candidates: cands.slice(0, 6) };
 }
 
 function idbOpen() {
@@ -1383,8 +1487,9 @@ function blobToDataUrl(blob) {
 
 function pickOpenDay() {
   if (!doc) return null;
+  if (settings.lastDayId && dayById(settings.lastDayId)) return settings.lastDayId;
   const today = todayISO(doc.trip.timezone);
-  const d = doc.days.find((x) => x.date >= today) || doc.days[doc.days.length - 1];
+  const d = doc.days.find((x) => x.date === today) || doc.days[0];
   return d ? d.id : null;
 }
 function focusDay() {
@@ -1450,11 +1555,14 @@ async function applyBackup(data) {
   settings = {
     ...defaultSettings(),
     rateOverride: pub.rateOverride > 0 ? Number(pub.rateOverride) : null,
+    rateOverrideAt: pub.rateOverride > 0 && typeof pub.rateOverrideAt === 'string' ? clip(pub.rateOverrideAt, 40) : '',
     dailyBudget: pub.dailyBudget > 0 ? Math.round(Number(pub.dailyBudget)) : null,
     mascotId: mid && photos[mid] ? mid : null,
     preTripOpen: !!settings.preTripOpen,
     cardSectionOpen: settings.cardSectionOpen !== false,
     cardOpen: normCardOpen(settings.cardOpen),
+    expDayOpen: normExpDayOpen(settings.expDayOpen),
+    lastDayId: typeof settings.lastDayId === 'string' ? clip(settings.lastDayId, 40) : '',
     ...keep
   };
   await idbClear();
@@ -1700,11 +1808,13 @@ function sourceLabel(source, at) {
   return '沒有天氣資料';
 }
 function currentRate() {
-  if (settings.rateOverride && settings.rateOverride > 0) return { value: settings.rateOverride, source: 'manual', at: '' };
+  if (settings.rateOverride && settings.rateOverride > 0) return { value: settings.rateOverride, source: 'manual', at: settings.rateOverrideAt || '' };
   if (rateCache && rateCache.twdPerJpy) return { value: rateCache.twdPerJpy, source: rateCache.live ? 'live' : 'cache', at: rateCache.fetchedAt || '' };
-  return { value: null, source: 'none', at: '' };
+  return { value: DEFAULT_RATE.value, source: 'default', at: DEFAULT_RATE.at };
 }
 async function refreshRate(manual) {
+  // The public rate only changes about once a day; don't ask again within 6 hours unless she taps 更新匯率.
+  if (!manual && rateCache && rateCache.twdPerJpy && rateCache.fetchedAt && Date.now() - Date.parse(rateCache.fetchedAt) < 6 * 3600 * 1000) { live.rateError = false; return; }
   try {
     const res = await fetchTimeout('https://open.er-api.com/v6/latest/JPY', 8000);
     if (!res.ok) throw new Error('bad');
@@ -1714,10 +1824,11 @@ async function refreshRate(manual) {
     rateCache = { twdPerJpy: v, fetchedAt: new Date().toISOString(), live: true };
     live.rateError = false;
     save();
+    if (manual) toast(settings.rateOverride > 0 ? '線上匯率已更新，但目前用的是你手動填的匯率。' : '匯率已更新。');
   } catch (e) {
     live.rateError = true;
     if (rateCache) rateCache.live = false;
-    if (manual) toast('匯率沒更新，可在設定手填。');
+    if (manual) toast('匯率沒更新，可在設定手填；目前沿用上次的匯率。');
   }
   if (doc) render();
 }
@@ -1790,9 +1901,11 @@ function loadTesseract() {
   tessPromise = new Promise((resolve, reject) => {
     const s = document.createElement('script');
     s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+    s.integrity = 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F';
+    s.crossOrigin = 'anonymous';
     s.async = true;
     s.onload = () => (window.Tesseract ? resolve(window.Tesseract) : reject(new Error('missing')));
-    s.onerror = () => reject(new Error('cdn'));
+    s.onerror = () => { tessPromise = null; reject(new Error('cdn')); };
     document.head.appendChild(s);
   });
   return tessPromise;
@@ -1803,28 +1916,50 @@ function ocrLabel(status) {
     'initializing tesseract': '正在準備…',
     'loading language traineddata': '正在下載日文語料…',
     'initializing api': '正在啟動…',
-    'recognizing text': '正在讀收據…'
+    'recognizing text': '辨識中…'
   };
   return map[status] || '辨識中…';
 }
-async function startOcr(file) {
-  if (!file) return;
-  if (!file.type || !file.type.startsWith('image/')) { toast('請選一張照片'); return; }
-  const token = {};
-  ui.ocrToken = token;
-  ui.modal = { type: 'ocr', progress: 0, label: '正在載入辨識…' };
-  render();
+// Grayscale + contrast stretch, entirely on a canvas in this page. The image never leaves the phone.
+function grayCanvas(src) {
+  const c = document.createElement('canvas');
+  c.width = src.width; c.height = src.height;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(src, 0, 0);
+  const img = g.getImageData(0, 0, c.width, c.height);
+  const d = img.data;
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < d.length; i += 4) {
+    const y = Math.round(d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114);
+    d[i] = d[i + 1] = d[i + 2] = y; hist[y] += 1;
+  }
+  const total = d.length / 4;
+  let lo = 0; let hi = 255; let acc = 0;
+  for (let k = 0; k < 256; k += 1) { acc += hist[k]; if (acc >= total * 0.01) { lo = k; break; } }
+  acc = 0;
+  for (let k = 255; k >= 0; k -= 1) { acc += hist[k]; if (acc >= total * 0.01) { hi = k; break; } }
+  if (hi - lo > 30) {
+    const sc = 255 / (hi - lo);
+    for (let i = 0; i < d.length; i += 4) {
+      const y = Math.max(0, Math.min(255, Math.round((d[i] - lo) * sc)));
+      d[i] = d[i + 1] = d[i + 2] = y;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+const TESS_LANG_PATH = 'https://cdn.jsdelivr.net/gh/naptha/tessdata@gh-pages/4.0.0_fast';
+async function runOcr(file, token) {
+  const canvas = grayCanvas(await fileToCanvas(file, 1600));
+  if (ui.ocrToken !== token) return null;
+  const Tesseract = await loadTesseract();
+  if (ui.ocrToken !== token) return null;
   let worker = null;
   try {
-    const canvas = await fileToCanvas(file, 1600);
-    const thumbCanvas = await fileToCanvas(file, 480);
-    const thumbBlob = await canvasBlob(thumbCanvas, 0.72);
-    if (ui.ocrToken !== token) return;
-    const Tesseract = await loadTesseract();
-    if (ui.ocrToken !== token) return;
     worker = await Tesseract.createWorker('jpn+eng', 1, {
+      langPath: TESS_LANG_PATH,
       logger(m) {
-        if (ui.ocrToken !== token || !ui.modal || ui.modal.type !== 'ocr') return;
+        if (ui.ocrToken !== token || !ui.modal) return;
         ui.modal.progress = m.progress || 0;
         ui.modal.label = ocrLabel(m.status);
         const bar = document.querySelector('[data-ocr-bar]');
@@ -1834,39 +1969,91 @@ async function startOcr(file) {
       }
     });
     const result = await worker.recognize(canvas);
-    if (ui.ocrToken !== token) return;
-    const text = (result && result.data && result.data.text) || '';
-    const parsed = parseReceipt(text);
+    if (ui.ocrToken !== token) return null;
+    return (result && result.data && result.data.text) || '';
+  } finally {
+    if (worker) { try { await worker.terminate(); } catch (e) {} }
+  }
+}
+function ocrResultNote(parsed) {
+  if (parsed.amount == null) return '沒抓到可靠的金額。請對著收據自己輸入。照片仍可一起存。';
+  return '先填了 ¥' + parsed.amount.toLocaleString('zh-Hant') + (parsed.matched ? '（對到「' + parsed.matched + '」）' : '（收據上最大的金額）') + '。請對照收據確認，不對就點下面其他金額，或直接改。';
+}
+async function startOcr(file) {
+  if (!file) return;
+  if (!file.type || !file.type.startsWith('image/')) { toast('請選一張照片'); return; }
+  const token = {};
+  ui.ocrToken = token;
+  ui.modal = { type: 'ocr', progress: 0, label: '辨識中…' };
+  render();
+  let thumbBlob = null;
+  const openForm = (parsed, text, note) => {
     ui.modal = {
       type: 'expense',
       expenseId: null,
       draft: {
         date: defaultExpenseDate(),
-        amount: parsed.amount != null ? String(parsed.amount) : '',
+        amount: parsed && parsed.amount != null ? String(parsed.amount) : '',
         currency: doc.trip.currency === 'TWD' ? 'TWD' : 'JPY',
         category: '餐飲',
-        payment: '現金',
-        note: parsed.store || '',
+        payment: '現金', pay: 'cash', flags: [],
+        note: (parsed && parsed.store) || '',
         existingPhotoId: '',
         removePhoto: false
       },
       photoBlob: thumbBlob,
-      previewUrl: URL.createObjectURL(thumbBlob),
-      ownPreview: true,
-      ocrNote: parsed.amount != null
-        ? '對到「' + (parsed.matched || '金額') + '」。請再核對金額，辨識常常看錯。'
-        : '沒抓到可靠的金額。請對著收據自己輸入。照片仍可一起存。',
-      ocrText: text.slice(0, 4000)
+      previewUrl: thumbBlob ? URL.createObjectURL(thumbBlob) : '',
+      ownPreview: !!thumbBlob,
+      ocrNote: note,
+      ocrText: (text || '').slice(0, 4000),
+      cands: parsed ? parsed.candidates : []
     };
     render();
+  };
+  try {
+    const thumbCanvas = await fileToCanvas(file, 480);
+    thumbBlob = await canvasBlob(thumbCanvas, 0.72);
+    if (ui.ocrToken !== token) return;
+    const text = await runOcr(file, token);
+    if (text == null || ui.ocrToken !== token) return;
+    const parsed = parseReceipt(text);
+    openForm(parsed, text, ocrResultNote(parsed));
   } catch (e) {
     if (ui.ocrToken === token) {
-      ui.modal = null;
-      render();
-      toast('辨識失敗。請檢查網路後重試，或改手動記帳。');
+      if (thumbBlob) openForm(null, '', '這次沒辨識成功（可能沒網路，或第一次下載辨識程式失敗）。請自己輸入金額，照片仍可一起存。');
+      else { ui.modal = null; render(); toast('這張照片讀不起來'); }
     }
-  } finally {
-    if (worker) { try { await worker.terminate(); } catch (e) {} }
+  }
+}
+async function attachOcr(file) {
+  const m = ui.modal;
+  if (!m || m.type !== 'expense' || !file) return;
+  if (!file.type || !file.type.startsWith('image/')) { toast('請選一張照片'); return; }
+  await attachPhoto(file);
+  if (ui.modal !== m) return;
+  const token = {};
+  ui.ocrToken = token;
+  m.ocrBusy = true; m.label = '辨識中…'; m.progress = 0; m.ocrNote = '';
+  render();
+  try {
+    const text = await runOcr(file, token);
+    if (text == null || ui.ocrToken !== token || ui.modal !== m) return;
+    const parsed = parseReceipt(text);
+    m.ocrBusy = false;
+    m.cands = parsed.candidates;
+    m.ocrText = text.slice(0, 4000);
+    const d = m.draft;
+    if (parsed.amount != null && !String(d.amount || '').trim()) { d.amount = String(parsed.amount); m.ocrNote = ocrResultNote(parsed); }
+    else if (parsed.amount != null) m.ocrNote = '你已經填了金額，沒有覆蓋。收據上看到的金額列在下面，想換就點一下。';
+    else m.ocrNote = ocrResultNote(parsed);
+    if (parsed.store && !String(d.note || '').trim()) d.note = parsed.store;
+    render();
+  } catch (e) {
+    if (ui.ocrToken === token && ui.modal === m) {
+      m.ocrBusy = false;
+      m.ocrNote = '這次沒辨識成功（可能沒網路，或第一次下載辨識程式失敗）。請自己輸入金額，照片仍可一起存。';
+      render();
+    }
   }
 }
 async function attachPhoto(file) {
@@ -3157,7 +3344,7 @@ async function exportBackup() {
     savedAt: new Date().toISOString(),
     state: {
       doc, pristine, expenses, notePics, boardingPasses, cardSettings, coupons, shopList, taxReceipts, taxChecks, preTripChecks, preTripCustom, preTripHidden, preTripEdits,
-      settings: { rateOverride: settings.rateOverride, dailyBudget: settings.dailyBudget, mascotId: settings.mascotId || null },
+      settings: { rateOverride: settings.rateOverride, rateOverrideAt: settings.rateOverrideAt || '', dailyBudget: settings.dailyBudget, mascotId: settings.mascotId || null },
       weatherCache, rateCache
     },
     photos
@@ -3175,6 +3362,7 @@ function openActivityForm(dayId, activityId) {
   const day = dayById(dayId);
   if (!day) return;
   ui.openDay = dayId;
+  rememberDay(dayId);
   if (activityId) {
     const a = day.activities.find((x) => x.id === activityId);
     if (!a) return;
@@ -3239,6 +3427,7 @@ function saveActivity() {
     target.meetingPlace = act.place;
   }
   ui.openDay = target.id;
+  rememberDay(target.id);
   ui.modal = null;
   save();
   render();
@@ -3325,6 +3514,7 @@ async function saveExpense() {
   } else expenses.push(item);
   if (modal.ownPreview && modal.previewUrl) URL.revokeObjectURL(modal.previewUrl);
   ui.modal = null;
+  setExpDayOpen(item.date, true);
   save();
   render();
   const capWarn = cardCapWarning(item, prevList);
@@ -3756,19 +3946,26 @@ function renderDays() {
   let html = pageHead('ITINERARY', '每日行程', 'wave');
   html += '<div class="tools"><button type="button" class="btn" data-act="select-mode">' + (ui.selectMode ? '取消挑選' : '挑選幾天分享') + '</button></div>';
   html += renderTips();
-  html += '<div class="chips" style="margin-top:10px">';
-  doc.days.forEach((d, i) => {
-    html += '<button type="button" class="chip' + (ui.openDay === d.id ? ' on' : '') + '" data-act="jump-day" data-id="' + esc(d.id) + '">' + esc(dayTabLabel(d)) + '</button>';
-  });
-  html += '</div>';
+  if (ui.selectMode) html += '<p class="hint selecthint">勾選要分享的日子，按下面的「分享文字」或「下載 JSON」。分享出去的內容不含登機證和你的圖片。</p>';
+  else {
+    html += '<div class="daychips-stick"><div class="chips" role="tablist" aria-label="選一天">';
+    doc.days.forEach((d) => {
+      const on = ui.openDay === d.id;
+      html += '<button type="button" role="tab" aria-selected="' + on + '" class="chip' + (on ? ' on' : '') + '" data-act="jump-day" data-id="' + esc(d.id) + '"><span>' + esc(dayTabLabel(d)) + '</span><small>' + esc(dayShortTag(d)) + '</small></button>';
+    });
+    html += '</div></div>';
+  }
+  if (!ui.selectMode && (!ui.openDay || !dayById(ui.openDay))) ui.openDay = pickOpenDay();
   doc.days.forEach((day, index) => {
-    const open = ui.openDay === day.id;
+    if (!ui.selectMode && ui.openDay !== day.id) return;
+    const open = ui.selectMode ? false : ui.openDay === day.id;
     const picked = ui.selected.includes(day.id);
     html += '<article class="card" id="day-' + esc(day.id) + '"><div class="dayhead">';
     if (ui.selectMode) html += '<label class="checkhit"><input type="checkbox" data-change="pick-day" data-id="' + esc(day.id) + '"' + (picked ? ' checked' : '') + ' aria-label="選取這天"></label>';
     html += '<div class="daynum"><b>' + String(index + 1).padStart(2, '0') + '</b><span>週' + weekday(day.date) + '</span></div>';
     html += '<div class="grow"><p class="eyebrow">' + esc(formatShort(day.date)) + (day.area ? ' · ' + esc(day.area) : '') + '</p><h3>' + esc(day.title || '未命名') + '</h3></div>';
-    html += '<button type="button" class="btn" data-act="jump-day" data-id="' + esc(day.id) + '">' + (open ? '收合' : '展開') + '</button></div>';
+    if (ui.selectMode) html += '<button type="button" class="btn" data-act="share-day" data-id="' + esc(day.id) + '">分享</button>';
+    html += '</div>';
     html += renderDayWeather(day);
     if (day.status === 'pending') html += '<p style="margin-top:8px"><span class="badge">待訂</span></p>';
     if (day.status === 'booked') html += '<p style="margin-top:8px"><span class="badge ok">已訂</span></p>';
@@ -3814,6 +4011,13 @@ function renderDays() {
       html += '<button type="button" class="btn block" data-act="share-day" data-id="' + esc(day.id) + '">分享這天</button>';
       html += '</div>';
     }
+    if (!ui.selectMode) {
+      const prev = doc.days[index - 1]; const next = doc.days[index + 1];
+      html += '<div class="daynav">';
+      html += prev ? '<button type="button" class="btn" data-act="jump-day" data-id="' + esc(prev.id) + '">‹ 上一天 ' + esc(formatMD(prev.date)) + '</button>' : '<button type="button" class="btn" disabled>‹ 上一天</button>';
+      html += next ? '<button type="button" class="btn" data-act="jump-day" data-id="' + esc(next.id) + '">下一天 ' + esc(formatMD(next.date)) + ' ›</button>' : '<button type="button" class="btn" disabled>下一天 ›</button>';
+      html += '</div><p class="hint" style="text-align:center">左右滑動也可以換一天</p>';
+    }
     html += '</article>';
   });
   if (ui.selectMode) {
@@ -3857,7 +4061,7 @@ function renderDonut(byCat, total) {
     const v = byCat[c.id] || 0;
     if (!v) return '';
     const pct = total ? Math.round(v / total * 100) : 0;
-    return '<div class="legend"><span><i class="swatch" style="background:' + c.color + '"></i>' + esc(c.id) + '</span><b>' + pct + '%</b></div>';
+    return '<div class="legend"><span><i class="swatch" style="background:' + c.color + '"></i>' + esc(c.id) + '</span><b>' + pct + '%</b>' + (currentRate().value ? '<small class="legsub twdn">' + esc(fmtJPY(v)) + ' ≈ ' + esc(fmtTWD(v * currentRate().value)) + '</small>' : '') + '</div>';
   }).join('');
   return '<div class="donut-wrap"><div class="donut"><svg viewBox="0 0 168 168" aria-hidden="true">' + circles + '</svg><div class="donut-center"><span>總共花了</span><strong>' + fmtJPY(total) + '</strong><em>' + (currentRate().value ? fmtTWD(expenseTotals().twd) : '匯率未定') + '</em></div></div><div>' + (legend || '<p class="note">還沒有支出。</p>') + '</div></div>';
 }
@@ -3866,7 +4070,8 @@ function renderMoney() {
   const rate = currentRate();
   let html = pageHead('EXPENSES', '旅費記帳', 'cheer');
   html += '<div class="split"><button type="button" class="btn" data-act="export-csv">匯出 CSV</button><button type="button" class="btn primary" data-act="add-expense">新增支出</button></div>';
-  html += '<label class="btn block" style="margin-top:8px">拍照記帳<input type="file" accept="image/*" capture="environment" hidden data-file="receipt"></label>';
+  html += '<div class="split" style="margin-top:8px"><label class="btn">拍收據辨識金額<input type="file" accept="image/*" capture="environment" hidden data-file="receipt"></label><label class="btn">從相簿選收據<input type="file" accept="image/*" hidden data-file="receipt"></label></div>';
+  html += '<p class="hint">收據只在這支手機上辨識，不會上傳。第一次要下載約 4 MB 的辨識程式。</p>';
   html += renderCardTracker();
   html += '<section class="card"><h2>錢花在哪裡</h2>' + renderDonut(totals.byCat, totals.jpy) + '<p class="hint">' + esc(rateLabel(rate)) + '</p>';
   if (totals.missing) html += '<p class="hint">有支出因為沒有匯率，還沒算進圓餅圖。</p>';
@@ -3875,24 +4080,32 @@ function renderMoney() {
     const today = todayISO(doc.trip.timezone);
     const spent = expenses.filter((e) => e.date === today).reduce((sum, e) => sum + (toJPY(e.amount, e.currency, rate.value) || 0), 0);
     const pct = Math.min(100, Math.round(spent / settings.dailyBudget * 100));
-    html += '<section class="card"><p class="eyebrow">今天</p><p><b>' + fmtJPY(spent) + '</b> / 預算 ' + fmtJPY(settings.dailyBudget) + '</p><div class="bar" style="margin-top:8px"><span style="width:' + pct + '%"></span></div>' + (spent > settings.dailyBudget ? '<p class="note">今天超過預算了。</p>' : '') + '</section>';
+    html += '<section class="card"><p class="eyebrow">今天</p><p><b>' + fmtJPY(spent) + '</b>' + (rate.value ? ' <span class="twdn">≈ ' + esc(fmtTWD(spent * rate.value)) + '</span>' : '') + ' / 預算 ' + fmtJPY(settings.dailyBudget) + (rate.value ? ' <span class="twdn">≈ ' + esc(fmtTWD(settings.dailyBudget * rate.value)) + '</span>' : '') + '</p><div class="bar" style="margin-top:8px"><span style="width:' + pct + '%"></span></div>' + (spent > settings.dailyBudget ? '<p class="note">今天超過預算了。</p>' : '') + '</section>';
   }
   if (!expenses.length) {
     html += '<section class="card empty">' + bear('sleep', 84) + '<div><p>還沒有支出。可以手動記，或拍收據。</p><p class="hint">辨識出來的金額一定要再看一眼。</p></div></section>';
     return html;
   }
-  const dates = [...new Set(expenses.map((e) => e.date))].sort();
+  const dates = expDayDates();
+  if (dates.length > 1) {
+    const allOpen = dates.every((d) => expDayOpen(d));
+    html += '<div class="expday-tools"><button type="button" class="btn" data-act="expdays-all" data-open="' + (allOpen ? '0' : '1') + '">' + (allOpen ? '全部收合' : '全部展開') + '</button></div>';
+  }
   for (const date of dates) {
     const list = expenses.filter((e) => e.date === date).sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
     const sub = list.reduce((sum, e) => sum + (toJPY(e.amount, e.currency, rate.value) || 0), 0);
-    html += '<section class="card"><h3>' + esc(formatShort(date)) + '</h3><p class="sub">約 ' + fmtJPY(sub) + '</p>';
+    const open = expDayOpen(date);
+    const today = date === todayISO(doc.trip.timezone);
+    html += '<section class="card expday' + (open ? '' : ' closed') + '" data-expday="' + esc(date) + '">';
+    html += '<button type="button" class="expday-toggle" data-act="expday-toggle" data-date="' + esc(date) + '" aria-expanded="' + open + '"><span class="grow"><h3>' + esc(formatShort(date)) + (today ? ' <span class="badge">今天</span>' : '') + '<span class="expday-n">' + list.length + ' 筆</span></h3><span class="expday-sum">約 ' + esc(fmtJPY(sub)) + (rate.value ? ' <span class="twdn">≈ ' + esc(fmtTWD(sub * rate.value)) + '</span>' : '') + '</span></span><span class="pre-chev">' + (open ? '收合 ▲' : '展開 ▼') + '</span></button>';
+    if (!open) { html += '</section>'; continue; }
     if (settings.dailyBudget) {
       const pct = Math.min(100, Math.round(sub / settings.dailyBudget * 100));
       html += '<div class="bar" style="margin-top:8px"><span style="width:' + pct + '%"></span></div>';
     }
     for (const e of list) {
       const thumb = e.photoId ? '<img class="thumb" alt="" data-photo="' + esc(e.photoId) + '"' + (photoUrls.has(e.photoId) ? ' src="' + esc(photoUrls.get(e.photoId)) + '"' : '') + '>' : '';
-      html += '<div class="money-item">' + thumb + '<div class="grow"><b>' + (e.currency === 'TWD' ? fmtTWD(e.amount) : fmtJPY(e.amount)) + '</b> ' + esc(e.category) + ' · ' + esc(expenseCardLabel(e)) + ((e.flags || []).length ? ' · ' + esc((e.flags || []).map((f) => flagLabel(f)).join('・')) : '') + (e.note ? '<p class="note">' + esc(e.note) + '</p>' : '') + '</div><button type="button" class="btn" data-act="edit-expense" data-id="' + esc(e.id) + '">編輯</button></div>';
+      html += '<div class="money-item">' + thumb + '<div class="grow"><b>' + dualHtml(e.amount, e.currency) + '</b> ' + esc(e.category) + ' · ' + esc(expenseCardLabel(e)) + ((e.flags || []).length ? ' · ' + esc((e.flags || []).map((f) => flagLabel(f)).join('・')) : '') + (e.note ? '<p class="note">' + esc(e.note) + '</p>' : '') + '</div><button type="button" class="btn" data-act="edit-expense" data-id="' + esc(e.id) + '">編輯</button></div>';
     }
     html += '</section>';
   }
@@ -3901,15 +4114,20 @@ function renderMoney() {
 function rateLabel(rate) {
   if (!rate || !rate.value) return live.rateError ? '匯率暫時拿不到，可在設定手填。' : '正在看匯率…';
   const hundred = Math.round(rate.value * 1000) / 10;
-  const name = rate.source === 'manual' ? '手動匯率' : (rate.source === 'live' ? '線上匯率' : '快取匯率');
-  const when = rate.at && doc ? ' · ' + formatStamp(rate.at, doc.trip.timezone) : '';
-  return name + when + ' · 100 日圓 ≈ NT$' + hundred;
+  const name = rate.source === 'manual' ? '手動匯率' : (rate.source === 'live' ? '線上匯率' : (rate.source === 'default' ? '內建參考匯率' : '快取匯率'));
+  let when = '';
+  if (rate.source === 'default') when = ' · ' + rate.at.replace(/-/g, '/');
+  else if (rate.at && doc) when = ' · ' + formatStamp(rate.at, doc.trip.timezone);
+  let tail = '';
+  if (rate.source === 'default' && live.rateError) tail = '（連不上線上匯率）';
+  return name + when + ' · 100 日圓 ≈ NT$' + hundred + tail;
 }
 function renderSettings() {
   const rate = currentRate();
   let html = pageHead('SETTINGS', '設定', 'sleep');
   html += '<section class="card"><h2>匯率</h2><p>' + esc(rateLabel(rate)) + '</p>';
-  html += field('1 日圓兌換新臺幣（留空就用線上匯率）', '<input data-setting="rateOverride" inputmode="decimal" value="' + esc(settings.rateOverride != null ? String(settings.rateOverride) : '') + '" placeholder="例如 0.21">');
+  html += field('匯率：1 日圓 = 幾元新臺幣（留空就用線上匯率）', '<input data-setting="rateOverride" inputmode="decimal" value="' + esc(settings.rateOverride != null ? String(settings.rateOverride) : '') + '" placeholder="例如 0.205">');
+  html += '<p class="hint">每筆日圓旁邊的 NT$ 都用這個匯率，四捨五入到整數。打開手帳時會自動抓線上匯率（只送幣別 JPY，不送任何個人資料）；手填的會優先。內建參考值 1 日圓 ≈ NT$' + DEFAULT_RATE.value + '（' + DEFAULT_RATE.source + '，' + DEFAULT_RATE.at.replace(/-/g, '/') + '），只在還沒抓到線上匯率時使用。</p>';
   html += '<div class="tools"><button type="button" class="btn" data-act="clear-rate">清除手動匯率</button><button type="button" class="btn" data-act="refresh-rate">更新匯率</button></div></section>';
   html += '<section class="card"><h2>每日預算</h2><p class="hint">以日圓計。留空表示不設。</p>';
   html += field('每日預算（日圓）', '<input data-setting="dailyBudget" inputmode="numeric" value="' + esc(settings.dailyBudget != null ? String(settings.dailyBudget) : '') + '" placeholder="例如 8000">');
@@ -3926,7 +4144,7 @@ function renderSettings() {
   html += '</div></section>';
   html += '<section class="card"><h2>備份</h2><div class="warn">完整備份包含行程、我的備註（含圖片）、吉祥物圖片、優惠券、購物清單、旅費、退稅收據、出國前清單勾選和登機證。只留給自己。</div><div class="stack"><button type="button" class="btn primary" data-act="export-backup">匯出完整備份</button><label class="btn">匯入備份或旅程檔<input type="file" accept="application/json,.json" hidden data-file="import"></label><button type="button" class="btn" data-act="export-csv">匯出旅費 CSV</button></div></section>';
   html += '<section class="card"><h2>行程</h2><div class="stack"><button type="button" class="btn" data-act="restore">還原預設行程</button></div><p class="hint">回到這次匯入檔的活動、集合資訊和訂位狀態。備註和旅費留著。</p></section>';
-  html += '<section class="card"><h2>這台手機</h2><p class="note">吉祥物圖片、備註圖片、優惠券、購物清單的照片都壓縮後只存在這台手機，不會上傳。會連線的只有三件事：天氣（只送經緯度和預報參數）、日圓匯率，以及你按下收據辨識時才載入的辨識程式。沒有帳號，沒有統計。</p><p class="note">不加 service worker。頁面要先開過一次；行程存在這台手機。清除瀏覽器資料會一併刪掉。</p><button type="button" class="btn danger block" data-act="clear-all">清除本機所有資料</button></section>';
+  html += '<section class="card"><h2>這台手機</h2><p class="note">吉祥物圖片、備註圖片、優惠券、購物清單的照片都壓縮後只存在這台手機，不會上傳。會連線的只有三件事：天氣（只送經緯度和預報參數）、日圓匯率（只問幣別），以及你第一次按收據辨識時才下載的辨識程式和日文語料（約 4 MB，只下載、不上傳；收據照片只在這支手機上處理）。沒有帳號，沒有統計。</p><p class="note">不加 service worker。頁面要先開過一次；行程存在這台手機。清除瀏覽器資料會一併刪掉。</p><button type="button" class="btn danger block" data-act="clear-all">清除本機所有資料</button></section>';
   return html;
 }
 function renderModal() {
@@ -3939,7 +4157,7 @@ function renderModal() {
   }
   if (m.type === 'ocr') {
     const pct = Math.round((m.progress || 0) * 100);
-    return shell('<div class="grab"></div><h2>讀收據</h2><p data-ocr-label class="ocr-label">' + esc(m.label || '') + '</p><div class="ocr-bar" style="margin-top:10px"><span data-ocr-bar style="width:' + pct + '%"></span></div><p class="hint">日文語料第一次會下載，請留在這個畫面。</p><button type="button" class="btn block" data-act="close-modal">取消</button>', true);
+    return shell('<div class="grab"></div><h2>辨識收據</h2><p data-ocr-label class="ocr-label">' + esc(m.label || '') + '</p><div class="ocr-bar" style="margin-top:10px"><span data-ocr-bar style="width:' + pct + '%"></span></div><p class="hint">第一次使用要下載約 4 MB 的辨識程式和日文語料，請留在這個畫面。照片只在這支手機上處理，不會上傳。</p><button type="button" class="btn block" data-act="close-modal">取消</button>', true);
   }
   if (m.type === 'share') {
     const text = shareTextOf(m.dayIds, m.includeNotes);
@@ -4042,12 +4260,17 @@ function renderModal() {
     if (m.previewUrl && !d.removePhoto) body += '<img class="thumb" alt="收據縮圖" src="' + esc(m.previewUrl) + '" style="width:100%;height:140px;margin-top:8px">';
     body += '<form data-form="expense">';
     body += field('日期', '<input type="date" data-bind="date" data-focus="ex-date" value="' + esc(d.date) + '">');
+    if (m.ocrBusy) body += '<div class="ocr-inline"><p data-ocr-label class="ocr-label">' + esc(m.label || '辨識中…') + '</p><div class="ocr-bar" style="margin-top:6px"><span data-ocr-bar style="width:' + Math.round((m.progress || 0) * 100) + '%"></span></div><p class="hint">第一次要下載約 4 MB。照片只在這支手機上處理。你可以先填其他欄位。</p></div>';
     body += field('金額', '<input data-bind="amount" data-focus="ex-amount" inputmode="decimal" value="' + esc(d.amount) + '">');
+    body += '<p class="twdlive" data-twd-live>' + esc(liveTwdText(d)) + '</p>';
+    if ((m.cands || []).length) {
+      body += '<p class="hint" style="margin:0 0 4px">收據上看到的金額，點一下就填進去：</p><div class="chips amtchips">' + m.cands.map((c) => '<button type="button" class="chip' + (String(d.amount) === String(c.v) ? ' on' : '') + '" data-act="pick-amount" data-v="' + c.v + '">¥' + c.v.toLocaleString('zh-Hant') + (c.label ? ' ' + esc(c.label) : '') + '</button>').join('') + '</div>';
+    }
     body += field('幣別', '<select data-bind="currency"><option value="JPY"' + (d.currency === 'JPY' ? ' selected' : '') + '>日圓</option><option value="TWD"' + (d.currency === 'TWD' ? ' selected' : '') + '>新臺幣</option></select>');
     body += field('分類', '<select data-bind="category">' + cats + '</select>');
     body += renderExpenseCardFields(d);
     body += field('備註／店名', '<textarea data-bind="note" data-focus="ex-note">' + esc(d.note) + '</textarea>');
-    body += '<label class="btn" style="margin:8px 0">附上照片（不辨識）<input type="file" accept="image/*" hidden data-file="attach"></label>';
+    body += '<div class="tools"><label class="btn primary">拍／選收據辨識金額<input type="file" accept="image/*" hidden data-file="attach-ocr"></label><label class="btn">附上照片（不辨識）<input type="file" accept="image/*" hidden data-file="attach"></label></div>';
     if ((d.existingPhotoId || m.previewUrl) && !d.removePhoto) body += '<button type="button" class="btn" data-act="remove-photo">拿掉照片</button>';
     if (m.ocrText) body += '<details><summary>看辨識原文</summary><pre>' + esc(m.ocrText) + '</pre></details>';
     body += '<div class="stack"><button class="btn primary block" type="submit">存進手帳</button>';
@@ -4094,6 +4317,7 @@ function render() {
   if (ui.modal) html += renderModal();
   if (ui.toast) html += '<div class="toast" role="status">' + esc(ui.toast) + '</div>';
   app.innerHTML = html;
+  syncTopHeight();
   render.prevTab = ui.tab;
   if (focus) {
     const el = app.querySelector('[data-focus="' + CSS.escape(focus) + '"]');
@@ -4106,6 +4330,35 @@ function render() {
   }
   hydratePhotos();
 }
+function syncTopHeight() {
+  const top = document.querySelector('.top');
+  if (top) document.documentElement.style.setProperty('--topH', Math.round(top.getBoundingClientRect().height) + 'px');
+}
+(function daySwipe() {
+  let x0 = 0; let y0 = 0; let t0 = 0; let ok = false;
+  document.addEventListener('touchstart', (e) => {
+    ok = false;
+    if (!doc || ui.tab !== 'days' || ui.selectMode || ui.modal || e.touches.length !== 1) return;
+    const t = e.target;
+    if (t.closest && t.closest('.daychips-stick, .chips, input, textarea, select, .mcrop, .viewer')) return;
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now(); ok = true;
+  }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    if (!ok) return; ok = false;
+    const t = e.changedTouches && e.changedTouches[0]; if (!t) return;
+    const dx = t.clientX - x0; const dy = t.clientY - y0;
+    if (Date.now() - t0 > 800 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2) return;
+    const i = doc.days.findIndex((d) => d.id === ui.openDay);
+    const j = dx < 0 ? i + 1 : i - 1;
+    if (i < 0 || j < 0 || j >= doc.days.length) return;
+    ui.openDay = doc.days[j].id;
+    rememberDay(ui.openDay);
+    render();
+    window.scrollTo(0, 0);
+    const chip = document.querySelector('.daychips-stick .chip.on');
+    if (chip && chip.scrollIntoView) chip.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, { passive: true });
+})();
 function syncChrome() {
   const name = (gateOpen() && doc && (doc.trip.handbookTitle || doc.trip.title)) || '旅手帳';
   document.title = name;
@@ -4197,10 +4450,13 @@ function onClick(e) {
   }
   if (act === 'goto-day' || act === 'jump-day') {
     if (act === 'goto-day') ui.tab = 'days';
-    ui.openDay = (act === 'jump-day' && ui.openDay === btn.dataset.id) ? '' : btn.dataset.id;
+    if (!dayById(btn.dataset.id)) return;
+    ui.openDay = btn.dataset.id;
+    rememberDay(ui.openDay);
     render();
-    const el = document.getElementById('day-' + btn.dataset.id);
-    if (el) el.scrollIntoView({ block: 'start' });
+    window.scrollTo(0, 0);
+    const chip = document.querySelector('.daychips-stick .chip.on');
+    if (chip && chip.scrollIntoView) chip.scrollIntoView({ block: 'nearest', inline: 'center' });
     return;
   }
   if (act === 'add-act') { openActivityForm(btn.dataset.id); return; }
@@ -4263,6 +4519,8 @@ function onClick(e) {
     if (n) ui.modal.i = (ui.modal.i + Number(btn.dataset.d) + n) % n;
     render(); return;
   }
+  if (act === 'expday-toggle') { setExpDayOpen(btn.dataset.date, !expDayOpen(btn.dataset.date)); save(); render(); return; }
+  if (act === 'expdays-all') { const open = btn.dataset.open === '1'; for (const d of expDayDates()) setExpDayOpen(d, open); save(); render(); return; }
   if (act === 'card-toggle') { const id = btn.dataset.id; const m = settings.cardOpen || (settings.cardOpen = {}); if (m[id]) delete m[id]; else m[id] = true; save(); render(); return; }
   if (act === 'cards-section-toggle') { settings.cardSectionOpen = settings.cardSectionOpen === false; save(); render(); return; }
   if (act === 'pretrip-toggle') {
@@ -4271,6 +4529,14 @@ function onClick(e) {
   }
   if (act === 'share-list') { const t = shoppingText(); if (!t) toast('沒有待買的商品'); else shareText(t); return; }
   if (act === 'add-expense') { openExpenseForm(); return; }
+  if (act === 'pick-amount' && ui.modal && ui.modal.type === 'expense') {
+    ui.modal.draft.amount = String(btn.dataset.v || '');
+    const inp = document.querySelector('input[data-bind="amount"]');
+    if (inp) inp.value = ui.modal.draft.amount;
+    document.querySelectorAll('[data-act="pick-amount"]').forEach((b) => b.classList.toggle('on', b === btn));
+    updateTwdLive();
+    return;
+  }
   if (act === 'edit-expense') { openExpenseForm(btn.dataset.id); return; }
   if (act === 'delete-expense') { deleteExpense(btn.dataset.id || (ui.modal && ui.modal.expenseId)); return; }
   if (act === 'remove-photo' && ui.modal && (ui.modal.type === 'expense' || ui.modal.type === 'tax-receipt')) {
@@ -4287,7 +4553,7 @@ function onClick(e) {
   if (act === 'export-backup') { exportBackup(); return; }
   if (act === 'restore') { restoreDefault(); return; }
   if (act === 'clear-all') { clearAll(); return; }
-  if (act === 'clear-rate') { settings.rateOverride = null; save(); render(); return; }
+  if (act === 'clear-rate') { settings.rateOverride = null; settings.rateOverrideAt = ''; save(); render(); return; }
   if (act === 'refresh-weather') { refreshWeather(true); return; }
   if (act === 'refresh-rate') { refreshRate(true); return; }
   if (act === 'pin-open') {
@@ -4303,9 +4569,17 @@ function onClick(e) {
     render();
   }
 }
+function updateTwdLive() {
+  const el = document.querySelector('[data-twd-live]');
+  if (el && ui.modal && ui.modal.type === 'expense') el.textContent = liveTwdText(ui.modal.draft);
+}
 function onInput(e) {
   const t = e.target;
   if (t.dataset.bind && t.type !== 'checkbox' && ui.modal && ui.modal.draft) ui.modal.draft[t.dataset.bind] = t.value;
+  if (t.dataset.bind === 'amount') {
+    updateTwdLive();
+    document.querySelectorAll('[data-act="pick-amount"]').forEach((b) => b.classList.toggle('on', String(t.value) === b.dataset.v));
+  }
   if (t.dataset.mascot === 'zoom' && ui.modal && ui.modal.type === 'mascot') {
     ui.modal.zoom = Number(t.value) || 1;
     clampMascotPan(ui.modal);
@@ -4342,6 +4616,7 @@ function onInput(e) {
 function onChange(e) {
   const t = e.target;
   if (t.dataset.bind && ui.modal && ui.modal.draft) ui.modal.draft[t.dataset.bind] = t.type === 'checkbox' ? t.checked : t.value;
+  if (t.dataset.bind === 'currency') updateTwdLive();
   if (t.dataset.bind && String(t.dataset.bind).startsWith('flag:') && ui.modal && ui.modal.draft) {
     const f = t.dataset.bind.slice(5);
     const set = new Set(ui.modal.draft.flags || []);
@@ -4373,11 +4648,20 @@ function onChange(e) {
     if (t.dataset.file === 'import') handleFile(file);
     else if (t.dataset.file === 'receipt') startOcr(file);
     else if (t.dataset.file === 'attach') attachPhoto(file);
+    else if (t.dataset.file === 'attach-ocr') attachOcr(file);
     return;
   }
   if (t.dataset.setting) {
     const raw = String(t.value || '').trim();
-    if (t.dataset.setting === 'rateOverride') settings.rateOverride = raw === '' ? null : (Number(raw) > 0 ? Number(raw) : settings.rateOverride);
+    if (t.dataset.setting === 'rateOverride') {
+      const n = Number(raw.replace(/,/g, ''));
+      let v = settings.rateOverride;
+      if (raw === '') v = null;
+      else if (n > 0 && n < 5) v = n;
+      else toast('請輸入 1 日圓等於幾元，例如 0.205');
+      if (v !== settings.rateOverride) settings.rateOverrideAt = v ? new Date().toISOString() : '';
+      settings.rateOverride = v;
+    }
     if (t.dataset.setting === 'dailyBudget') settings.dailyBudget = raw === '' ? null : (Number(raw) > 0 ? Math.round(Number(raw)) : settings.dailyBudget);
     save(); render(); return;
   }
@@ -4455,7 +4739,7 @@ function init() {
   if (doc && gateOpen()) bootData();
   render();
   if (location.hash === '#selftest') {
-    window.__selftest = { parseReceipt, sha256, mapsSearchUrl, buildDir, advise, toHalf };
+    window.__selftest = { parseReceipt, liveTwdText, currentRate, sha256, mapsSearchUrl, buildDir, advise, toHalf };
   }
 }
 
